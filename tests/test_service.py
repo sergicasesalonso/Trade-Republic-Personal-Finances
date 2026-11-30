@@ -66,6 +66,17 @@ def test_second_sync_is_incremental_and_keeps_one_snapshot_per_day(tmp_path, pat
         assert len(db.snapshots_df(conn)) == 1
 
 
+def test_first_successful_sync_reads_everything(tmp_path, paths):
+    with db.connect(paths["db_path"]) as conn:  # base importada antes, sin sincronizaciones
+        db.upsert_transactions(conn, [{"id": f"e{i}", "timestamp": "2024-06-01T12:00:00", "date": "2024-06-01",
+                                       "title": "x", "subtitle": "", "event_type": "CARD_TRANSACTION",
+                                       "amount": -1.0, "currency": "EUR"} for i in (1, 2, 3)])
+    api = _api(valid_session=True)
+    r = service.run_sync(session=_session(tmp_path, api), **paths)
+    assert r.updated == 3  # títulos e iconos completados
+    assert len([c for c in api.calls if isinstance(c, tuple) and c[1]["type"] == "timelineTransactions"]) == 2
+
+
 def test_full_sync_reads_all_pages(tmp_path, paths):
     service.run_sync(session=_session(tmp_path, _api(valid_session=True)), **paths)
     api = _api(valid_session=True)

@@ -168,6 +168,10 @@ def _sync(session: TRSession, full, on_status, on_login_required, interactive, d
 
     with db.connect(db_path) as conn:
         known = db.known_ids(conn)
+        # La primera sincronización de este motor lo descarga todo, para completar los
+        # movimientos que se importaron antes (p. ej. con la pista de categoría del icono).
+        first = conn.execute("SELECT 1 FROM sync_log WHERE status = ? LIMIT 1", (OK,)).fetchone() is None
+    full = full or first
     events, portfolio, portfolio_error = asyncio.run(_download(session.api, known, full, on_status))
     session.save()
     _archive_events(events, Path(events_file or config.EVENTS_FILE))
