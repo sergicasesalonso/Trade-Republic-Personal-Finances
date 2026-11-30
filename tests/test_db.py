@@ -111,6 +111,17 @@ def test_icon_hint_is_stored_and_used_when_recategorizing(tmp_path):
         assert db.transactions_df(conn)["category"].tolist() == ["Supermercado"]
 
 
+def test_one_snapshot_per_day(tmp_path):
+    pos = [{"isin": "X", "name": "X", "quantity": 1.0, "price": 10.0, "avg_cost": 9.0, "net_value": 10.0}]
+    with db.connect(tmp_path / "t.db") as conn:
+        db.save_portfolio(conn, pos, 100.0, "2024-06-01T09:00:00")
+        db.save_portfolio(conn, pos, 120.0, "2024-06-01T18:30:00")
+        db.save_portfolio(conn, pos, 130.0, "2024-06-02T08:00:00")
+        snaps = db.snapshots_df(conn)
+    assert snaps["cash"].tolist() == [120.0, 130.0]
+    assert snaps["taken_at"].dt.strftime("%H:%M").tolist() == ["18:30", "08:00"]
+
+
 def test_settings_roundtrip(tmp_path):
     with db.connect(tmp_path / "t.db") as conn:
         assert db.get_setting(conn, "x", 3) == 3

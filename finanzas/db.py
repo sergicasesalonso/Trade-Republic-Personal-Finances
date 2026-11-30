@@ -395,6 +395,11 @@ def set_budget(conn, month: str, category: str, amount: float | None) -> None:
 # --- Cartera ---------------------------------------------------------------
 
 def save_portfolio(conn, positions: list[dict], cash: float | None, taken_at: str) -> None:
+    """Guarda la cartera y la foto del patrimonio.
+
+    Hay como mucho una foto por día (``taken_at`` en ISO, hora local): la nueva
+    sustituye a las anteriores de la misma fecha.
+    """
     conn.execute("DELETE FROM positions")
     conn.executemany(
         "INSERT INTO positions(isin, name, quantity, price, avg_cost, net_value) "
@@ -402,6 +407,7 @@ def save_portfolio(conn, positions: list[dict], cash: float | None, taken_at: st
         positions,
     )
     invested = sum(p["net_value"] or 0 for p in positions)
+    conn.execute("DELETE FROM snapshots WHERE substr(taken_at, 1, 10) = substr(?, 1, 10)", (taken_at,))
     conn.execute(
         "INSERT OR REPLACE INTO snapshots(taken_at, cash, invested) VALUES (?, ?, ?)",
         (taken_at, cash, invested),
