@@ -75,7 +75,7 @@ public struct CategorySpec: Sendable, Hashable {
         }
     }
 
-    /// One `regex → replacement` step of merchant normalization.
+    /// One `regex → literal replacement` step of merchant normalization.
     public struct NormalizationStep: Sendable, Hashable {
         public var pattern: String
         public var replacement: String
@@ -83,6 +83,31 @@ public struct CategorySpec: Sendable, Hashable {
         public init(pattern: String, replacement: String) {
             self.pattern = pattern
             self.replacement = replacement
+        }
+    }
+
+    /// `merchantNormalization`: ordered steps, then title case for all-caps names.
+    public struct MerchantNormalization: Sendable, Hashable {
+        public var steps: [NormalizationStep]
+        public var titleCaseIfNoLowercase: Bool
+
+        public init(steps: [NormalizationStep] = [], titleCaseIfNoLowercase: Bool = false) {
+            self.steps = steps
+            self.titleCaseIfNoLowercase = titleCaseIfNoLowercase
+        }
+    }
+
+    /// `iconHints`: a category hint read from the timeline item's `icon`
+    /// (`logos/merchant-fallback-groceries/v2` → `groceries`).
+    public struct IconHints: Sendable, Hashable {
+        /// Regex whose capture group 1 is the hint (case-insensitive).
+        public var pattern: String
+        /// Hint (lower case) → category.
+        public var categories: [String: String]
+
+        public init(pattern: String, categories: [String: String]) {
+            self.pattern = pattern
+            self.categories = categories
         }
     }
 
@@ -94,8 +119,10 @@ public struct CategorySpec: Sendable, Hashable {
     public var textFirstEventTypes: Set<String>
     public var fallback: Fallback
     public var importFilter: ImportFilter
-    /// Ordered steps that turn a raw title into a merchant name. Empty when the file has none.
-    public var merchantNormalization: [NormalizationStep]
+    /// How a raw title becomes a merchant name. Without steps only whitespace is tidied.
+    public var merchantNormalization: MerchantNormalization
+    /// Category hints from icons; `nil` when the file has none.
+    public var iconHints: IconHints?
 
     public init(
         version: Int = 1,
@@ -106,7 +133,8 @@ public struct CategorySpec: Sendable, Hashable {
         textFirstEventTypes: Set<String> = [],
         fallback: Fallback = Fallback(positive: "Nómina e ingresos", negative: "Otros gastos"),
         importFilter: ImportFilter = ImportFilter(),
-        merchantNormalization: [NormalizationStep] = []
+        merchantNormalization: MerchantNormalization = MerchantNormalization(),
+        iconHints: IconHints? = nil
     ) {
         self.version = version
         self.kinds = kinds
@@ -117,6 +145,7 @@ public struct CategorySpec: Sendable, Hashable {
         self.fallback = fallback
         self.importFilter = importFilter
         self.merchantNormalization = merchantNormalization
+        self.iconHints = iconHints
     }
 }
 
@@ -156,7 +185,7 @@ extension CategorySpec: Decodable {
     private enum CodingKeys: String, CodingKey {
         case version, kinds, categories, merchantRules, eventTypes, textFirstEventTypes, fallback
         case importFilter = "import"
-        case merchantNormalization
+        case merchantNormalization, iconHints
     }
 
     public init(from decoder: any Decoder) throws {
@@ -171,7 +200,9 @@ extension CategorySpec: Decodable {
         fallback = (try? container.decodeIfPresent(Fallback.self, forKey: .fallback)) ?? defaults.fallback
         importFilter = (try? container.decodeIfPresent(ImportFilter.self, forKey: .importFilter)) ?? defaults.importFilter
         merchantNormalization =
-            (try? container.decodeIfPresent([NormalizationStep].self, forKey: .merchantNormalization)) ?? []
+            (try? container.decodeIfPresent(MerchantNormalization.self, forKey: .merchantNormalization))
+            ?? MerchantNormalization()
+        iconHints = try? container.decodeIfPresent(IconHints.self, forKey: .iconHints)
     }
 }
 
@@ -213,22 +244,38 @@ extension CategorySpec.ImportFilter: Decodable {
 }
 
 extension CategorySpec.NormalizationStep: Decodable {
-    private enum CodingKeys: String, CodingKey { case pattern, replacement, replace, with }
+    private enum CodingKeys: String, CodingKey { case pattern, replacement }
 
-    /// Accepts `{"pattern": ..., "replacement": ...}` (also `replace`/`with`) or a `[pattern, replacement]` pair.
     public init(from decoder: any Decoder) throws {
-        if var pair = try? decoder.unkeyedContainer() {
-            pattern = try pair.decode(String.self)
-            replacement = (try? pair.decode(String.self)) ?? ""
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        pattern = try container.decode(String.self, forKey: .pattern)
+        replacement = (try? container.decodeIfPresent(String.self, forKey: .replacement)) ?? ""
+    }
+}
+
+extension CategorySpec.MerchantNormalization: Decodable {
+    private enum CodingKeys: String, CodingKey { case steps, titleCaseIfNoLowercase }
+
+    /// `{"steps": [...], "titleCaseIfNoLowercase": true}`; a bare list of steps is also accepted.
+    public init(from decoder: any Decoder) throws {
+        if let steps = try? decoder.singleValueContainer().decode([CategorySpec.NormalizationStep].self) {
+            self.init(steps: steps)
             return
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        steps = (try? container.decodeIfPresent([CategorySpec.NormalizationStep].self, forKey: .steps)) ?? []
+        titleCaseIfNoLowercase = (try? container.decodeIfPresent(Bool.self, forKey: .titleCaseIfNoLowercase)) ?? false
+    }
+}
+
+extension CategorySpec.IconHints: Decodable {
+    private enum CodingKeys: String, CodingKey { case pattern, categories }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
         pattern = try container.decode(String.self, forKey: .pattern)
-        replacement =
-            (try? container.decodeIfPresent(String.self, forKey: .replacement))
-            ?? (try? container.decodeIfPresent(String.self, forKey: .replace))
-            ?? (try? container.decodeIfPresent(String.self, forKey: .with))
-            ?? ""
+        let raw = (try? container.decodeIfPresent([String: String].self, forKey: .categories)) ?? [:]
+        categories = Dictionary(raw.map { ($0.key.lowercased(), $0.value) }, uniquingKeysWith: { first, _ in first })
     }
 }
 
@@ -265,6 +312,8 @@ public struct CategoryTable: Sendable, Hashable {
 
     public func kind(of name: String) -> CategoryKind { byName[name]?.kind ?? .expense }
     public func isFixed(_ name: String) -> Bool { byName[name]?.fixed ?? false }
+    /// Recurring income (salary, interest...) used for the expected income.
+    public func isBaseline(_ name: String) -> Bool { byName[name]?.baseline ?? false }
 
     public mutating func upsert(_ info: CategoryInfo) { byName[info.name] = info }
 }
