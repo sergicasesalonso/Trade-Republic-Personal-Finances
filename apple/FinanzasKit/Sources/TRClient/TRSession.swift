@@ -30,7 +30,9 @@ public struct DeviceInfo: Codable, Sendable, Hashable {
 
     /// Base64 of the JSON, as the header carries it.
     public func headerValue() throws -> String {
-        try JSONEncoder().encode(self).base64EncodedString()
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        return try encoder.encode(self).base64EncodedString()
     }
 
     static func chromeVersion(in userAgent: String) -> String {
@@ -49,6 +51,8 @@ public actor TRSession {
     private var jar: CookieJar
     private var sessionExpiresAt = Date.distantPast
     private var securitiesAccountNumber: String?
+    /// Computed once per session, like the web frontend and pytr do.
+    private var deviceInfoHeader: String?
 
     /// - Parameters:
     ///   - urlSession: injectable for tests (`URLProtocol` mocks). Its cookie storage is not used.
@@ -123,9 +127,17 @@ public actor TRSession {
 
     /// The headers Trade Republic requires on the v2 login calls.
     func loginHeaders() throws -> [String: String] {
-        let device = DeviceInfo(configuration: configuration, stableDeviceId: try secureStore.stableDeviceID(), now: now())
+        let deviceInfo: String
+        if let deviceInfoHeader {
+            deviceInfo = deviceInfoHeader
+        } else {
+            let device = DeviceInfo(
+                configuration: configuration, stableDeviceId: try secureStore.stableDeviceID(), now: now())
+            deviceInfo = try device.headerValue()
+            deviceInfoHeader = deviceInfo
+        }
         return [
-            "X-TR-Device-Info": try device.headerValue(),
+            "X-TR-Device-Info": deviceInfo,
             "X-TR-App-Version": configuration.appVersion,
             "X-Tr-Platform": configuration.platform,
             "Accept-Language": configuration.locale,
