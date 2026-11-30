@@ -6,6 +6,7 @@ from datetime import date
 
 import pandas as pd
 
+from .categories import BASELINE_INCOME
 from .db import SAVINGS, TOTAL
 
 
@@ -44,11 +45,20 @@ def spending_by_category(df: pd.DataFrame) -> pd.DataFrame:
     return out[out["gasto"] > 0].sort_values("gasto", ascending=False)
 
 
+def baseline_income(df: pd.DataFrame) -> float:
+    """Ingresos recurrentes: solo las categorías *baseline* (nómina, intereses...).
+
+    Los Bizum recibidos, reembolsos o dividendos sueltos no cuentan, para no
+    inflar el presupuesto del mes con dinero que no se repite."""
+    mask = df["baseline"].astype(bool) if "baseline" in df else df["category"].isin(BASELINE_INCOME)
+    return float(df.loc[(df["kind"] == "ingreso") & mask, "amount"].sum())
+
+
 def expected_income(df: pd.DataFrame, month: str) -> float:
-    """Ingresos del mes; si todavía no han llegado, la media de los 3 meses anteriores."""
-    this = income(df[df["month"] == month])
-    prev = monthly_overview(df[df["month"] < month]).tail(3)
-    avg = float(prev["ingresos"].mean()) if not prev.empty else 0.0
+    """Ingresos recurrentes del mes; si todavía no han llegado, la media de los 3 meses anteriores."""
+    this = baseline_income(df[df["month"] == month])
+    prev_months = sorted(m for m in df["month"].unique() if m < month)[-3:]
+    avg = sum(baseline_income(df[df["month"] == m]) for m in prev_months) / len(prev_months) if prev_months else 0.0
     return max(this, avg)
 
 

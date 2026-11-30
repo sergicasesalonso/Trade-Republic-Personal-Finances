@@ -273,6 +273,83 @@
         "pace": 500.0,
         "categories": []
       }
+    },
+    {
+      "name": "ahorro_solo_ingresos_recurrentes",
+      "transactions": [
+        {
+          "id": "0",
+          "timestamp": "2024-06-01T12:00:00",
+          "date": "2024-06-01",
+          "title": "Empresa",
+          "subtitle": "",
+          "event_type": "INCOMING_TRANSFER",
+          "amount": 2000,
+          "currency": "EUR"
+        },
+        {
+          "id": "1",
+          "timestamp": "2024-06-02T12:00:00",
+          "date": "2024-06-02",
+          "title": "Intereses",
+          "subtitle": "",
+          "event_type": "INTEREST_PAYOUT",
+          "amount": 5,
+          "currency": "EUR"
+        },
+        {
+          "id": "2",
+          "timestamp": "2024-06-03T12:00:00",
+          "date": "2024-06-03",
+          "title": "Reembolso",
+          "subtitle": "",
+          "event_type": "CARD_REFUND",
+          "amount": 400,
+          "currency": "EUR"
+        },
+        {
+          "id": "3",
+          "timestamp": "2024-06-04T12:00:00",
+          "date": "2024-06-04",
+          "title": "Dividendo",
+          "subtitle": "",
+          "event_type": "SSP_CORPORATE_ACTION_CASH",
+          "amount": 50,
+          "currency": "EUR"
+        },
+        {
+          "id": "4",
+          "timestamp": "2024-06-05T12:00:00",
+          "date": "2024-06-05",
+          "title": "Mercadona",
+          "subtitle": "",
+          "event_type": "CARD_TRANSACTION",
+          "amount": -200,
+          "currency": "EUR"
+        }
+      ],
+      "manualCategories": {},
+      "budgets": {
+        "__AHORRO__": 1000
+      },
+      "month": "2024-06",
+      "today": "2024-06-10",
+      "expected": {
+        "budget": 1005.0,
+        "spent": 200.0,
+        "fixed_paid": -0.0,
+        "fixed_expected": -0.0,
+        "variable_budget": 1005.0,
+        "variable_spent": 200.0,
+        "spent_today": -0.0,
+        "days_total": 30,
+        "days_left": 21,
+        "remaining": 805.0,
+        "per_day": 38.333333333333336,
+        "today_left": 38.333333333333336,
+        "pace": 335.0,
+        "categories": []
+      }
     }
   ]
 }

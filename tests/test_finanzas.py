@@ -68,6 +68,20 @@ def test_daily_plan_and_manual_category(tmp_path):
     assert plan.today_left == pytest.approx(plan.per_day - 50)
 
 
+def test_expected_income_uses_only_baseline_categories(tmp_path):
+    with db.connect(tmp_path / "t.db") as conn:
+        db.upsert_transactions(conn, _rows(
+            ("2024-05-01", "Empresa", "INCOMING_TRANSFER", 1800),
+            ("2024-05-20", "Reembolso", "CARD_REFUND", 900),
+            ("2024-06-01", "Empresa", "INCOMING_TRANSFER", 2000),
+            ("2024-06-02", "Interés", "INTEREST_PAYOUT", 5),
+            ("2024-06-03", "Reembolso", "CARD_REFUND", 500),
+        ))
+        df = db.transactions_df(conn)
+    assert budget.expected_income(df, "2024-06") == pytest.approx(2005)
+    assert budget.expected_income(df, "2024-07") == pytest.approx((1800 + 2005) / 2)
+
+
 def test_manual_category_survives_resync(tmp_path):
     with db.connect(tmp_path / "t.db") as conn:
         rows = _rows(("2024-06-05", "Mercadona", "CARD_SUCCESSFUL_TRANSACTION", -30))
