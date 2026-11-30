@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "finanzas"
+version = "1.0.0"
+description = "Finanzas personales con Trade Republic: sincronización automática, gastos, objetivos y cartera."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Sergi Cases Alonso" }]
+dependencies = [
+    "pytr==0.4.10",
+    "streamlit>=1.50",
+    "pandas>=2.0",
+    "plotly>=5.20",
+    "platformdirs>=4.0",
+    "keyring>=25.0",
+]
+
+[project.optional-dependencies]
+desktop = [
+    "pystray>=0.19",
+    "pillow>=10.0",
+    "pywebview>=5.0",
+    "win11toast>=0.35; sys_platform == 'win32'",
+]
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+]
+
+[project.scripts]
+finanzas = "finanzas.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["finanzas*"]
+
+[tool.setuptools.package-data]
+finanzas = ["ui/*.css"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501"]
