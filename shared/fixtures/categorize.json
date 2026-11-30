@@ -150,6 +150,55 @@
         }
       ],
       "expected": "Compras"
+    },
+    {
+      "title": "Amigo",
+      "eventType": "PAYMENT_BIZUM_C2C_INCOMING",
+      "amount": 25,
+      "userRules": [],
+      "expected": "Reembolsos"
+    },
+    {
+      "title": "Amigo",
+      "eventType": "PAYMENT_BIZUM_C2C_OUTGOING",
+      "amount": -25,
+      "userRules": [],
+      "expected": "Bizum enviados"
+    },
+    {
+      "title": "Tienda online",
+      "eventType": "PAYMENT_BIZUM_C2ER_INCOMING",
+      "amount": -35,
+      "userRules": [],
+      "expected": "Compras"
+    },
+    {
+      "title": "Glovo",
+      "eventType": "PAYMENT_BIZUM_C2ER_INCOMING",
+      "amount": -20,
+      "userRules": [],
+      "expected": "Restaurantes y bares"
+    },
+    {
+      "title": "Amigo",
+      "eventType": "PAYMENT_BIZUM_R2P_INCOMING",
+      "amount": -10,
+      "userRules": [],
+      "expected": "Bizum enviados"
+    },
+    {
+      "title": "Revolut",
+      "eventType": "CARD_AFT",
+      "amount": -50,
+      "userRules": [],
+      "expected": "Transferencias enviadas"
+    },
+    {
+      "title": "ATM",
+      "eventType": "CARD_ATM_WITHDRAWAL",
+      "amount": -20,
+      "userRules": [],
+      "expected": "Efectivo"
     }
   ]
 }

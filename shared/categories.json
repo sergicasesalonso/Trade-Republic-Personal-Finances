@@ -81,6 +81,12 @@
       "baseline": false
     },
     {
+      "name": "Bizum enviados",
+      "kind": "gasto",
+      "fixed": false,
+      "baseline": false
+    },
+    {
       "name": "Comisiones e impuestos",
       "kind": "gasto",
       "fixed": false,
@@ -179,10 +185,12 @@
   ],
   "eventTypes": {
     "CARD_SUCCESSFUL_ATM_WITHDRAWAL": "Efectivo",
+    "CARD_ATM_WITHDRAWAL": "Efectivo",
     "CARD_REFUND": "Reembolsos",
     "CARD_TR_REFUND": "Reembolsos",
     "CARD_SUCCESSFUL_OCT": "Reembolsos",
     "CARD_ORDER_BILLED": "Comisiones e impuestos",
+    "CARD_AFT": "Transferencias enviadas",
     "INTEREST_PAYOUT": "Intereses",
     "INTEREST_PAYOUT_CREATED": "Intereses",
     "CREDIT": "Dividendos",
@@ -220,7 +228,11 @@
     "OUTGOING_TRANSFER_DELEGATION": "Transferencias enviadas",
     "BANK_TRANSACTION_OUTGOING": "Transferencias enviadas",
     "PAYMENT_OUTBOUND": "Transferencias enviadas",
-    "JUNIOR_P2P_TRANSFER": "Transferencias enviadas"
+    "JUNIOR_P2P_TRANSFER": "Transferencias enviadas",
+    "PAYMENT_BIZUM_C2C_INCOMING": "Reembolsos",
+    "PAYMENT_BIZUM_C2C_OUTGOING": "Bizum enviados",
+    "PAYMENT_BIZUM_C2ER_INCOMING": "Compras",
+    "PAYMENT_BIZUM_R2P_INCOMING": "Bizum enviados"
   },
   "textFirstEventTypes": [
     "BANK_TRANSACTION_OUTGOING",
@@ -228,6 +240,7 @@
     "CARD_TRANSACTION",
     "OUTGOING_TRANSFER",
     "OUTGOING_TRANSFER_DELEGATION",
+    "PAYMENT_BIZUM_C2ER_INCOMING",
     "PAYMENT_OUTBOUND"
   ],
   "fallback": {
