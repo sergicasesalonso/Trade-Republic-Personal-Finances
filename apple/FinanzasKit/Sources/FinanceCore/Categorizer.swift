@@ -18,6 +18,14 @@ struct CompiledPattern: @unchecked Sendable {
         regex.firstMatch(in: text, options: [], range: NSRange(text.startIndex..., in: text)) != nil
     }
 
+    /// Capture group 1 of the first match.
+    func firstGroup(in text: String) -> String? {
+        guard let match = regex.firstMatch(in: text, options: [], range: NSRange(text.startIndex..., in: text)),
+            match.numberOfRanges > 1, let range = Range(match.range(at: 1), in: text)
+        else { return nil }
+        return String(text[range])
+    }
+
     func replacing(in text: String, with template: String) -> String {
         regex.stringByReplacingMatches(
             in: text, options: [], range: NSRange(text.startIndex..., in: text), withTemplate: template)
@@ -38,7 +46,7 @@ public struct UserRule: Sendable, Hashable {
 /// Port of `finanzas/categories.py::categorize`.
 ///
 /// Order: user rules > (card payments and outgoing transfers) merchant rules >
-/// event type > merchant rules > fallback by sign.
+/// event type > merchant rules > icon hint > fallback by sign.
 public struct Categorizer: Sendable {
     private enum Matcher: Sendable {
         case regex(CompiledPattern)
@@ -58,6 +66,8 @@ public struct Categorizer: Sendable {
     private let eventTypes: [String: String]
     private let textFirstEventTypes: Set<String>
     private let fallback: CategorySpec.Fallback
+    private let hintPattern: CompiledPattern?
+    private let hintCategories: [String: String]
 
     public init(spec: CategorySpec = .bundled, userRules: [UserRule] = []) {
         userMatchers = userRules.map { rule in
@@ -70,10 +80,13 @@ public struct Categorizer: Sendable {
         eventTypes = spec.eventTypes
         textFirstEventTypes = spec.textFirstEventTypes
         fallback = spec.fallback
+        hintPattern = spec.iconHints.flatMap { CompiledPattern($0.pattern) }
+        hintCategories = spec.iconHints?.categories ?? [:]
     }
 
     /// Returns the category of a movement.
-    public func categorize(title: String?, eventType: String?, amount: Double?) -> String {
+    /// - Parameter hint: the icon hint (see `iconHint(from:)`), used just before the fallback.
+    public func categorize(title: String?, eventType: String?, amount: Double?, hint: String? = nil) -> String {
         let text = title ?? ""
         for (matcher, category) in userMatchers where matcher.matches(text) {
             return category
@@ -89,11 +102,20 @@ public struct Categorizer: Sendable {
         if let category = merchantCategory(for: text) {
             return category
         }
+        if let hint, let category = hintCategories[hint.lowercased()] {
+            return category
+        }
 
         if let amount, amount > 0 {
             return fallback.positive
         }
         return fallback.negative
+    }
+
+    /// The category hint in a timeline icon (`logos/merchant-fallback-groceries/v2` → `groceries`).
+    public func iconHint(from icon: String?) -> String? {
+        guard let icon, let hintPattern else { return nil }
+        return hintPattern.firstGroup(in: icon)?.lowercased()
     }
 
     /// The first default merchant rule that matches `text`.
@@ -102,63 +124,46 @@ public struct Categorizer: Sendable {
     }
 }
 
-/// Applies the spec's `merchantNormalization` steps to a title.
+/// Port of `finanzas/categories.py::normalize_merchant`.
+///
+/// The title's whitespace is collapsed, then every step replaces its matches
+/// (case-insensitive) with literal text. A result without lower-case letters is
+/// title-cased; an empty result falls back to the tidied title.
 public struct MerchantNormalizer: Sendable {
     private let steps: [(CompiledPattern, String)]
+    private let titleCase: Bool
 
     public init(spec: CategorySpec = .bundled) {
-        steps = spec.merchantNormalization.compactMap { step in
-            CompiledPattern(step.pattern).map { ($0, MerchantNormalizer.template(fromPython: step.replacement)) }
+        steps = spec.merchantNormalization.steps.compactMap { step in
+            CompiledPattern(step.pattern).map { ($0, NSRegularExpression.escapedTemplate(for: step.replacement)) }
         }
+        titleCase = spec.merchantNormalization.titleCaseIfNoLowercase
     }
 
-    /// Runs every step in order and trims the result. Without steps it only trims.
-    public func normalize(_ title: String) -> String {
-        var text = title
+    public func normalize(_ title: String?) -> String {
+        let original = (title ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        var text = original
         for (pattern, template) in steps {
             text = pattern.replacing(in: text, with: template)
         }
-        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty { return original }
+        if titleCase, text == text.uppercased() {
+            text = MerchantNormalizer.capitalizeWords(text.lowercased())
+        }
+        return text
     }
 
-    /// Converts a Python `re.sub` replacement (`\1`, `\g<1>`) into an
-    /// `NSRegularExpression` template (`$1`), escaping literal `$`.
-    static func template(fromPython replacement: String) -> String {
+    /// Upper-cases the first character of the text and every character after whitespace.
+    static func capitalizeWords(_ text: String) -> String {
         var out = ""
-        var chars = Array(replacement)[...]
-        while let c = chars.popFirst() {
-            switch c {
-            case "$":
-                out += "\\$"
-            case "\\":
-                guard let next = chars.first else {
-                    out += "\\\\"
-                    continue
-                }
-                if next.isASCII, next.isNumber {
-                    var digits = ""
-                    while let d = chars.first, d.isASCII, d.isNumber, digits.count < 2 {
-                        digits.append(d)
-                        chars.removeFirst()
-                    }
-                    out += "$" + digits
-                } else if next == "g", chars.dropFirst().first == "<",
-                    let close = chars.firstIndex(of: ">")
-                {
-                    let name = String(chars[chars.index(chars.startIndex, offsetBy: 2)..<close])
-                    chars = chars[chars.index(after: close)...]
-                    out += Int(name) != nil ? "$" + name : "${" + name + "}"
-                } else {
-                    chars.removeFirst()
-                    switch next {
-                    case "n": out += "\n"
-                    case "t": out += "\t"
-                    case "\\": out += "\\\\"
-                    default: out += "\\\\" + String(next)
-                    }
-                }
-            default:
-                out.append(c)
+        var atWordStart = true
+        for character in text {
+            if character.isWhitespace {
+                out.append(character)
+                atWordStart = true
+            } else {
+                out += atWordStart ? String(character).uppercased() : String(character)
+                atWordStart = false
             }
         }
         return out
