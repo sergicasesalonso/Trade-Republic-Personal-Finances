@@ -60,7 +60,8 @@ struct LoginServiceTests {
         let device = try JSONValue(data: try #require(Data(base64Encoded: encoded)))
         let deviceID = try #require(device["stableDeviceId"]?.stringValue)
         #expect(deviceID.count == 128)
-        #expect(deviceID.allSatisfy(\.isHexDigit))
+        let isHex = deviceID.allSatisfy { $0.isHexDigit }
+        #expect(isHex)
         #expect(device["browser"] == "Chrome")
         #expect(device["browserVersion"] == "146.0.0.0")
         #expect(device["timezone"] == "Europe/Madrid")
@@ -196,7 +197,7 @@ struct TRSessionTests {
         #expect(try await session.resume())
         #expect(try await session.securitiesAccount() == "SA-1")
         #expect(server.requests.map(\.path) == ["/api/v1/auth/web/session", "/api/v2/auth/account"])
-        #expect(server.requests.allSatisfy { $0.header("Cookie") == "tr_session=abc" })
+        #expect(server.requests.map { $0.header("Cookie") } == ["tr_session=abc", "tr_session=abc"])
         let headers = await session.webSocketHeaders()
         #expect(headers["Cookie"] == "tr_session=abc")
     }
