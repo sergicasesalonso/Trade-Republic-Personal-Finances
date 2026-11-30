@@ -6,7 +6,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-from .categories import spec
+from .categories import icon_hint, spec
 
 # Eventos que no son movimientos de dinero reales (definidos en shared/categories.json).
 SKIP_EVENT_TYPES: set[str] = set(spec()["import"]["skipEventTypes"])
@@ -47,11 +47,20 @@ def event_to_row(event: dict) -> dict | None:
     }
 
 
+def events_to_rows(events: list[dict]) -> list[dict]:
+    """Filas para ``db.upsert_transactions``, con la pista de categoría del icono."""
+    rows = []
+    for event in events:
+        row = event_to_row(event)
+        if row:
+            row["category_hint"] = icon_hint(event.get("icon"))
+            rows.append(row)
+    return rows
+
+
 def load_events(path: Path) -> list[dict]:
     with open(path, encoding="utf-8") as f:
-        events = json.load(f)
-    rows = [event_to_row(e) for e in events]
-    return [r for r in rows if r]
+        return events_to_rows(json.load(f))
 
 
 def _num(value: str) -> float | None:

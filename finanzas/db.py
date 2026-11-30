@@ -82,7 +82,7 @@ RULES_FINGERPRINT = "rules_fingerprint"
 
 def rules_fingerprint() -> str:
     s = spec()
-    keys = ("merchantRules", "eventTypes", "textFirstEventTypes", "fallback")
+    keys = ("merchantRules", "eventTypes", "textFirstEventTypes", "iconHints", "fallback")
     payload = json.dumps({k: s[k] for k in keys}, sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
 
@@ -124,11 +124,18 @@ def _m3_transaction_merchant(conn) -> None:
     conn.execute("CREATE INDEX IF NOT EXISTS idx_tx_merchant ON transactions(merchant)")
 
 
+def _m4_transaction_category_hint(conn) -> None:
+    """``category_hint``: pista de categoría del icono de Trade Republic (``groceries``...)."""
+    if "category_hint" not in _columns(conn, "transactions"):
+        conn.execute("ALTER TABLE transactions ADD COLUMN category_hint TEXT")
+
+
 # MIGRATIONS[i] lleva la base de la versión i a la i + 1.
 MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [
     _m1_sync_log_and_settings,
     _m2_category_baseline,
     _m3_transaction_merchant,
+    _m4_transaction_category_hint,
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 
@@ -203,13 +210,13 @@ def user_rules(conn) -> list[tuple[str, str]]:
     return [(r["pattern"], r["category"]) for r in conn.execute("SELECT pattern, category FROM rules ORDER BY id")]
 
 
-def _categorizer(conn) -> Callable[[str, str, float], str]:
+def _categorizer(conn) -> Callable[..., str]:
     """``categorize`` con las reglas del usuario y sin devolver categorías borradas."""
     rules = user_rules(conn)
     deleted = deleted_categories(conn)
 
-    def run(title: str, event_type: str, amount: float) -> str:
-        category = categorize(title, event_type, amount, rules)
+    def run(title: str, event_type: str, amount: float, hint: str | None = None) -> str:
+        category = categorize(title, event_type, amount, rules, hint)
         seen = set()
         while category in deleted and category not in seen:
             seen.add(category)
@@ -225,23 +232,26 @@ def upsert_transactions(conn, rows: list[dict]) -> tuple[int, int]:
     new = updated = 0
     for r in rows:
         existing = conn.execute(
-            "SELECT category, category_manual FROM transactions WHERE id = ?", (r["id"],)
+            "SELECT category, category_manual, category_hint FROM transactions WHERE id = ?", (r["id"],)
         ).fetchone()
         if existing and existing["category_manual"]:
             category = existing["category"]
         else:
-            category = categorize_row(r["title"], r["event_type"], r["amount"])
+            hint = r.get("category_hint") or (existing["category_hint"] if existing else None)
+            category = categorize_row(r["title"], r["event_type"], r["amount"], hint)
         conn.execute(
             """INSERT INTO transactions(id, timestamp, date, title, subtitle, event_type,
-                                        amount, currency, category, merchant)
+                                        amount, currency, category, merchant, category_hint)
                VALUES (:id, :timestamp, :date, :title, :subtitle, :event_type,
-                       :amount, :currency, :category, :merchant)
+                       :amount, :currency, :category, :merchant, :category_hint)
                ON CONFLICT(id) DO UPDATE SET
                    timestamp=excluded.timestamp, date=excluded.date, title=excluded.title,
                    subtitle=excluded.subtitle, event_type=excluded.event_type,
                    amount=excluded.amount, currency=excluded.currency,
-                   category=excluded.category, merchant=excluded.merchant""",
-            {**r, "category": category, "merchant": normalize_merchant(r["title"])},
+                   category=excluded.category, merchant=excluded.merchant,
+                   category_hint=COALESCE(excluded.category_hint, transactions.category_hint)""",
+            {**r, "category": category, "merchant": normalize_merchant(r["title"]),
+             "category_hint": r.get("category_hint")},
         )
         if existing:
             updated += 1
@@ -267,10 +277,10 @@ def recategorize_all(conn) -> int:
     """Vuelve a aplicar las reglas a todos los movimientos no editados a mano."""
     categorize_row = _categorizer(conn)
     rows = conn.execute(
-        "SELECT id, title, event_type, amount FROM transactions WHERE category_manual = 0"
+        "SELECT id, title, event_type, amount, category_hint FROM transactions WHERE category_manual = 0"
     ).fetchall()
     for r in rows:
-        cat = categorize_row(r["title"], r["event_type"], r["amount"])
+        cat = categorize_row(r["title"], r["event_type"], r["amount"], r["category_hint"])
         conn.execute("UPDATE transactions SET category = ? WHERE id = ?", (cat, r["id"]))
         conn.execute("INSERT OR IGNORE INTO categories(name, kind) VALUES (?, 'gasto')", (cat,))
     return len(rows)

@@ -247,6 +247,20 @@
     "PAYMENT_BIZUM_C2ER_INCOMING",
     "PAYMENT_OUTBOUND"
   ],
+  "iconHints": {
+    "$comment": "Pista de categoría que Trade Republic pone en el icono de los comercios sin logo propio (p. ej. 'logos/merchant-fallback-groceries/v2'). Se extrae con 'pattern' (grupo 1, sin distinguir mayúsculas) y se traduce con 'categories'. Solo se usa si ni las reglas ni el tipo de evento dan una categoría, justo antes del valor por defecto.",
+    "pattern": "(?:merchant-fallback|sector)-([a-z]+)",
+    "categories": {
+      "groceries": "Supermercado",
+      "restaurants": "Restaurantes y bares",
+      "transport": "Transporte",
+      "travel": "Viajes",
+      "shopping": "Compras",
+      "entertainment": "Ocio y suscripciones",
+      "health": "Salud y deporte",
+      "housing": "Hogar"
+    }
+  },
   "fallback": {
     "positive": "Nómina e ingresos",
     "negative": "Otros gastos"

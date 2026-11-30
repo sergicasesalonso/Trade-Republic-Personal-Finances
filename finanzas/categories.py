@@ -71,19 +71,34 @@ def normalize_merchant(title: str | None) -> str:
     return text
 
 
+# Pista de categoría en el icono que pone Trade Republic (ver iconHints en categories.json).
+_ICON_HINT = re.compile(_SPEC["iconHints"]["pattern"], re.IGNORECASE)
+ICON_HINT_CATEGORY: dict[str, str] = _SPEC["iconHints"]["categories"]
+
+
+def icon_hint(icon: str | None) -> str | None:
+    """``'logos/merchant-fallback-groceries/v2'`` -> ``'groceries'``; None si el icono no trae pista."""
+    m = _ICON_HINT.search(icon or "")
+    return m.group(1).lower() if m else None
+
+
+_COMPILED_RULES: list[tuple[re.Pattern, str]] = [(re.compile(p, re.IGNORECASE), c) for p, c in DEFAULT_RULES]
+
+
 def _match_default_rules(text: str) -> str | None:
-    for pattern, category in DEFAULT_RULES:
-        if re.search(pattern, text, re.IGNORECASE):
+    for pattern, category in _COMPILED_RULES:
+        if pattern.search(text):
             return category
     return None
 
 
 def categorize(title: str, event_type: str, amount: float,
-               user_rules: list[tuple[str, str]] | None = None) -> str:
+               user_rules: list[tuple[str, str]] | None = None, hint: str | None = None) -> str:
     """Devuelve la categoría de un movimiento.
 
     Orden: reglas del usuario > (pagos/transferencias) reglas por comercio >
-    tipo de evento > reglas por comercio > valor por defecto según el signo.
+    tipo de evento > reglas por comercio > pista del icono de Trade Republic
+    (``hint``, ver ``icon_hint``) > valor por defecto según el signo.
     """
     text = title or ""
     for pattern, category in user_rules or []:
@@ -101,6 +116,8 @@ def categorize(title: str, event_type: str, amount: float,
     if event_type in EVENT_TYPE_CATEGORY:
         return EVENT_TYPE_CATEGORY[event_type]
     if cat := _match_default_rules(text):
+        return cat
+    if hint and (cat := ICON_HINT_CATEGORY.get(hint.lower())):
         return cat
 
     if amount is not None and amount > 0:

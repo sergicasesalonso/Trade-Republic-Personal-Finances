@@ -94,6 +94,23 @@ def test_upsert_stores_normalized_merchant(tmp_path):
         assert conn.execute("SELECT merchant FROM transactions").fetchone()[0] == "Bar Pepe"
 
 
+def test_icon_hint_is_stored_and_used_when_recategorizing(tmp_path):
+    from finanzas.importer import events_to_rows
+
+    event = {"id": "1", "timestamp": "2024-06-01T12:00:00.000+0000", "title": "Tienda de barrio",
+             "eventType": "CARD_TRANSACTION", "status": "EXECUTED", "icon": "logos/merchant-fallback-groceries/v2",
+             "amount": {"value": -4.5, "currency": "EUR"}}
+    with db.connect(tmp_path / "t.db") as conn:
+        db.upsert_transactions(conn, events_to_rows([event]))
+        assert db.transactions_df(conn)["category"].tolist() == ["Supermercado"]
+        # Una fila sin pista (p. ej. de una importación antigua) no borra la que había.
+        row = events_to_rows([{**event, "icon": None}])
+        db.upsert_transactions(conn, row)
+        conn.execute("UPDATE transactions SET category = 'Otros gastos'")
+        db.recategorize_all(conn)
+        assert db.transactions_df(conn)["category"].tolist() == ["Supermercado"]
+
+
 def test_settings_roundtrip(tmp_path):
     with db.connect(tmp_path / "t.db") as conn:
         assert db.get_setting(conn, "x", 3) == 3

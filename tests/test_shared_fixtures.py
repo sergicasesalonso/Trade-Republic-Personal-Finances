@@ -9,7 +9,7 @@ from datetime import date
 import pytest
 
 from finanzas import budget, db
-from finanzas.categories import categorize, normalize_merchant, spec
+from finanzas.categories import categorize, icon_hint, normalize_merchant, spec
 from finanzas.config import SHARED_DIR
 from finanzas.importer import event_to_row
 
@@ -35,6 +35,12 @@ def test_categorize_fixture(case):
     assert categorize(case["title"], case["eventType"], case["amount"], rules) == case["expected"]
 
 
+@pytest.mark.parametrize("case", _load("category_hints.json"), ids=lambda c: f"{c['icon'][:30]}-{c['title']}")
+def test_category_hints_fixture(case):
+    assert icon_hint(case["icon"]) == case["hint"]
+    assert categorize(case["title"], case["eventType"], case["amount"], [], case["hint"]) == case["expected"]
+
+
 @pytest.mark.parametrize("case", _load("merchants.json"), ids=lambda c: c["title"] or "vacío")
 def test_merchants_fixture(case):
     assert normalize_merchant(case["title"]) == case["expected"]
@@ -43,7 +49,8 @@ def test_merchants_fixture(case):
 def _all_patterns() -> list[str]:
     s = spec()
     return ([r["pattern"] for r in s["merchantRules"]]
-            + [st["pattern"] for st in s["merchantNormalization"]["steps"]])
+            + [st["pattern"] for st in s["merchantNormalization"]["steps"]]
+            + [s["iconHints"]["pattern"]])
 
 
 # Sintaxis que acepta Python pero no ICU (NSRegularExpression), o al revés.

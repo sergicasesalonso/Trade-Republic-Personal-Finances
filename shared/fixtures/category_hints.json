@@ -1,0 +1,125 @@
+{
+  "$comment": "icon_hint(icon) == hint y categorize(title, eventType, amount, [], hint) == expected. La pista del icono (iconHints en shared/categories.json) solo decide si nada más lo hace.",
+  "cases": [
+    {
+      "icon": "logos/merchant-fallback-groceries/v2",
+      "title": "Tienda de barrio",
+      "eventType": "CARD_TRANSACTION",
+      "amount": -4.5,
+      "hint": "groceries",
+      "expected": "Supermercado"
+    },
+    {
+      "icon": "logos/merchant-fallback-restaurants/v2",
+      "title": "Casa Paco",
+      "eventType": "CARD_TRANSACTION",
+      "amount": -12,
+      "hint": "restaurants",
+      "expected": "Restaurantes y bares"
+    },
+    {
+      "icon": "logos/merchant-fallback-transport/v2",
+      "title": "Estacion 24h",
+      "eventType": "CARD_TRANSACTION",
+      "amount": -30,
+      "hint": "transport",
+      "expected": "Transporte"
+    },
+    {
+      "icon": "logos/merchant-fallback-travel/v2",
+      "title": "Reserva online",
+      "eventType": "CARD_TRANSACTION",
+      "amount": -120,
+      "hint": "travel",
+      "expected": "Viajes"
+    },
+    {
+      "icon": "logos/merchant-fallback-shopping/v2",
+      "title": "Tienda de regalos",
+      "eventType": "CARD_TRANSACTION",
+      "amount": -20,
+      "hint": "shopping",
+      "expected": "Compras"
+    },
+    {
+      "icon": "logos/merchant-fallback-entertainment/v2",
+      "title": "Sala de fiestas",
+      "eventType": "CARD_TRANSACTION",
+      "amount": -15,
+      "hint": "entertainment",
+      "expected": "Ocio y suscripciones"
+    },
+    {
+      "icon": "logos/merchant-fallback-health/v2",
+      "title": "Centro medico",
+      "eventType": "CARD_TRANSACTION",
+      "amount": -40,
+      "hint": "health",
+      "expected": "Salud y deporte"
+    },
+    {
+      "icon": "logos/merchant-fallback-housing/v2",
+      "title": "Reformas",
+      "eventType": "CARD_TRANSACTION",
+      "amount": -60,
+      "hint": "housing",
+      "expected": "Hogar"
+    },
+    {
+      "icon": "logos/merchant-fallback-other/v2",
+      "title": "Servicios varios",
+      "eventType": "CARD_TRANSACTION",
+      "amount": -9,
+      "hint": "other",
+      "expected": "Otros gastos"
+    },
+    {
+      "icon": "logos/sector-shopping/v2",
+      "title": "Tienda online",
+      "eventType": "PAYMENT_BIZUM_C2ER_INCOMING",
+      "amount": -35,
+      "hint": "shopping",
+      "expected": "Compras"
+    },
+    {
+      "icon": "logos/merchant-fallback-restaurants/v2",
+      "title": "Mercadona",
+      "eventType": "CARD_TRANSACTION",
+      "amount": -20,
+      "hint": "restaurants",
+      "expected": "Supermercado"
+    },
+    {
+      "icon": "logos/merchant-fallback-groceries/v2",
+      "title": "Cajero",
+      "eventType": "CARD_SUCCESSFUL_ATM_WITHDRAWAL",
+      "amount": -50,
+      "hint": "groceries",
+      "expected": "Efectivo"
+    },
+    {
+      "icon": "logos/merchant-0b7a5a4e-0000-4000-8000-000000000000/v2",
+      "title": "Tienda de barrio",
+      "eventType": "CARD_TRANSACTION",
+      "amount": -4.5,
+      "hint": null,
+      "expected": "Otros gastos"
+    },
+    {
+      "icon": "logos/contacts-A-Grey/v2",
+      "title": "Amigo",
+      "eventType": "PAYMENT_BIZUM_C2C_OUTGOING",
+      "amount": -10,
+      "hint": null,
+      "expected": "Bizum enviados"
+    },
+    {
+      "icon": "",
+      "title": "Tienda de barrio",
+      "eventType": "CARD_TRANSACTION",
+      "amount": -4.5,
+      "hint": null,
+      "expected": "Otros gastos"
+    }
+  ]
+}
