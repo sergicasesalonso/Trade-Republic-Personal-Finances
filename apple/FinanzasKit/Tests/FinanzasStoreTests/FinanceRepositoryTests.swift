@@ -8,11 +8,12 @@ import Testing
 extension ImportedTransaction {
     /// Test factory with the fields that matter for categorization.
     static func fixture(
-        _ id: String, _ date: String, _ amount: Double, title: String, eventType: String = "CARD_SUCCESSFUL_TRANSACTION"
+        _ id: String, _ date: String, _ amount: Double, title: String, eventType: String = "CARD_SUCCESSFUL_TRANSACTION",
+        hint: String? = nil
     ) -> ImportedTransaction {
         ImportedTransaction(
             id: id, timestamp: ISOTimestamp.parse(date + "T12:00:00Z")!, date: CalendarDay(iso: date)!, title: title,
-            eventType: eventType, amount: amount)
+            eventType: eventType, amount: amount, categoryHint: hint)
     }
 }
 
@@ -37,6 +38,12 @@ struct FinanceRepositoryTests {
             .fixture("3", "2024-06-07", -5, title: "Tienda rara"),
         ])
         #expect(second == UpsertResult(new: 1, updated: 1))
+        // The same data again changes nothing.
+        let third = try await repo.upsert(transactions: [
+            .fixture("1", "2024-06-05", -31, title: "Mercadona"),
+            .fixture("3", "2024-06-07", -5, title: "Tienda rara"),
+        ])
+        #expect(third == UpsertResult(new: 0, updated: 0))
 
         let byID = Dictionary(uniqueKeysWithValues: try await repo.transactions().map { ($0.id, $0) })
         #expect(byID["1"]?.category == "Hogar")
@@ -47,6 +54,28 @@ struct FinanceRepositoryTests {
         #expect(try await repo.knownTransactionIDs() == ["1", "2", "3"])
         #expect(try await repo.transactions().map(\.id) == ["3", "2", "1"])
         #expect(try await repo.transactions(in: YearMonth(iso: "2024-05")).isEmpty)
+    }
+
+    @Test("icon hints categorize, are kept and survive recategorization")
+    func hints() async throws {
+        let repo = try makeRepository()
+        try await repo.upsert(transactions: [
+            .fixture("1", "2024-06-05", -8, title: "Casa Paco", hint: "restaurants"),
+            .fixture("2", "2024-06-05", -8, title: "SUMUP *CASA PACO SL", hint: "unknownhint"),
+        ])
+        var byID = Dictionary(uniqueKeysWithValues: try await repo.transactions().map { ($0.id, $0) })
+        #expect(byID["1"]?.category == "Restaurantes y bares")
+        #expect(byID["1"]?.categoryHint == "restaurants")
+        #expect(byID["2"]?.category == "Otros gastos")
+        #expect(byID["2"]?.merchant == "Casa Paco")
+
+        // An update without a hint keeps the stored one.
+        let result = try await repo.upsert(transactions: [.fixture("1", "2024-06-05", -9, title: "Casa Paco")])
+        #expect(result == UpsertResult(new: 0, updated: 1))
+        try await repo.recategorizeAll()
+        byID = Dictionary(uniqueKeysWithValues: try await repo.transactions().map { ($0.id, $0) })
+        #expect(byID["1"]?.categoryHint == "restaurants")
+        #expect(byID["1"]?.category == "Restaurantes y bares")
     }
 
     @Test("default categories are seeded and unknown ones are created as spending")
@@ -93,22 +122,54 @@ struct FinanceRepositoryTests {
         #expect(try await repo.transactions().first { $0.id == "2" }?.category == "Restaurantes y bares")
     }
 
-    @Test("deleting a category moves its movements, rules and drops its budgets")
+    @Test("deleting a category moves movements, rules and budgets and is remembered")
     func deleteCategory() async throws {
         let repo = try makeRepository()
+        let june = YearMonth(iso: "2024-06")!
+        try await repo.saveCategory(name: "Comida", kind: .expense)
         try await repo.upsert(transactions: [.fixture("1", "2024-06-05", -30, title: "Mercadona")])
         try await repo.addRule(pattern: "lidl", category: "Supermercado")
         try await repo.setBudget(200, category: "Supermercado")
+        try await repo.setBudget(50, category: "Supermercado", month: june)
+        try await repo.setBudget(80, category: "Comida", month: june)
         #expect(try await repo.deleteCategory("Supermercado", reassignTo: "Comida") == 1)
 
         let tx = try #require(try await repo.transactions().first)
         #expect(tx.category == "Comida")
-        #expect(tx.categoryManual)
+        #expect(!tx.categoryManual)
         #expect(try await repo.rules().map(\.category) == ["Comida"])
-        #expect(try await repo.budgets(for: YearMonth(iso: "2024-06")!).isEmpty)
+        #expect(try await repo.budgets(for: june) == ["Comida": 80])
+        #expect(try await repo.budgets(for: YearMonth(iso: "2024-07")!) == ["Comida": 200])
         let names = try await repo.categories().map(\.name)
         #expect(!names.contains("Supermercado"))
-        #expect(names.contains("Comida"))
+        #expect(try await repo.deletedCategories() == ["Supermercado": "Comida"])
+
+        // New movements that the rules would send to the deleted category go to the target.
+        try await repo.upsert(transactions: [.fixture("2", "2024-06-06", -20, title: "Lidl")])
+        #expect(try await repo.transactions().first { $0.id == "2" }?.category == "Comida")
+        #expect(try await !repo.categories().map(\.name).contains("Supermercado"))
+
+        // Deleting the target too follows the chain.
+        try await repo.deleteCategory("Comida", reassignTo: "Compras")
+        #expect(try await repo.deletedCategories() == ["Supermercado": "Compras", "Comida": "Compras"])
+        try await repo.recategorizeAll()
+        #expect(try await repo.transactions().map(\.category) == ["Compras", "Compras"])
+
+        await #expect(throws: RepositoryError.sameCategory) { try await repo.deleteCategory("Compras", reassignTo: "Compras") }
+        await #expect(throws: RepositoryError.categoryNotFound("Nada")) { try await repo.deleteCategory("Nada", reassignTo: "Compras") }
+    }
+
+    @Test("a change in the shared rules recategorizes automatic movements")
+    func rulesFingerprint() async throws {
+        let repo = try makeRepository()
+        try await repo.upsert(transactions: [.fixture("1", "2024-06-05", -30, title: "Tienda Nueva")])
+        #expect(try await repo.transactions().first?.category == "Otros gastos")
+        var spec = CategorySpec.bundled
+        spec.merchantRules.insert(.init(pattern: "tienda nueva", category: "Compras"), at: 0)
+        await repo.setCategorySpec(spec)
+        #expect(try await repo.transactions().first?.category == "Otros gastos")
+        _ = try await repo.categories()
+        #expect(try await repo.transactions().first?.category == "Compras")
     }
 
     @Test("budgets: the month overrides '*', zero deletes")

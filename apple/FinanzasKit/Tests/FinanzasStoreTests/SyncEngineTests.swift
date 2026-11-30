@@ -44,10 +44,10 @@ final class FakeTradeRepublic: TradeRepublicService, @unchecked Sendable {
             let page = Array(events[index..<min(index + 2, events.count)])
             lock.withLock { pagesServed += 1 }
             result += page
-            let onlyKnown = page.allSatisfy { item in
-                knownIDs.contains(item["id"]?.stringValue ?? "") || importer.transaction(from: item) == nil
-            }
-            if onlyKnown { break }
+            let ids = page.map { $0["id"]?.stringValue ?? "" }
+            let hasKnown = ids.contains { knownIDs.contains($0) }
+            let hasNew = page.contains { !knownIDs.contains($0["id"]?.stringValue ?? "") && importer.transaction(from: $0) != nil }
+            if hasKnown && !hasNew { break }
             index += 2
         }
         return result
@@ -118,7 +118,7 @@ struct SyncEngineTests {
             return
         }
         #expect(new2 == 1)
-        #expect(updated2 == 2)
+        #expect(updated2 == 0)
         #expect(tr.pages - pagesBefore == 2)
         #expect(tr.knownIDsRequests.last == ["e1", "e2", "e4", "e5"])
 
