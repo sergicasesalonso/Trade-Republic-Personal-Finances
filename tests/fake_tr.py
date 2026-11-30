@@ -96,6 +96,9 @@ class FakeApi:
             if sub_id not in self.subscriptions:
                 continue
             if isinstance(response, Exception):
+                # Como pytr.api.TradeRepublicError: se da de baja y dice qué suscripción falló.
+                response.subscription_id = sub_id
+                response.subscription = self.subscriptions.pop(sub_id)
                 raise response
             return sub_id, self.subscriptions[sub_id], response
 
