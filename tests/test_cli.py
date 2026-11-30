@@ -37,6 +37,17 @@ def test_desktop_placeholders(capsys):
     assert capsys.readouterr().out.count("disponible en la app de escritorio") == 2
 
 
+def test_piped_output_is_utf8():
+    import io
+
+    raw = io.BytesIO()
+    piped = io.TextIOWrapper(raw, encoding="cp1252")
+    cli.configure_streams([piped, None])
+    print("Teléfono −1,00 €", file=piped, end="")
+    piped.flush()
+    assert raw.getvalue().decode("utf-8") == "Teléfono −1,00 €"
+
+
 def test_import_offline(data_dir, tmp_path, capsys):
     events = [c["event"] for c in json.loads((SHARED_DIR / "fixtures" / "events.json").read_text("utf-8"))["cases"]]
     path = tmp_path / "all_events.json"

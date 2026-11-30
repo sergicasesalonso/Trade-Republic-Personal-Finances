@@ -222,13 +222,27 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main(argv: list[str] | None = None) -> int:
-    for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            try:
+def configure_streams(streams=None) -> None:
+    """Salida en UTF-8 cuando no es una consola (p. ej. ``finanzas status | more`` en
+    Windows, que si no usaría la página de códigos ANSI y rompería las tildes)."""
+    for stream in streams or (sys.stdout, sys.stderr):
+        if stream is None or not hasattr(stream, "reconfigure"):
+            continue  # pythonw no tiene consola
+        try:
+            is_tty = stream.isatty()
+        except (ValueError, OSError):
+            is_tty = False
+        try:
+            if is_tty:
                 stream.reconfigure(errors="replace")
-            except ValueError:
-                pass
+            else:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+        except (ValueError, OSError):
+            pass
+
+
+def main(argv: list[str] | None = None) -> int:
+    configure_streams()
     args = build_parser().parse_args(argv)
     return args.func(args)
 
