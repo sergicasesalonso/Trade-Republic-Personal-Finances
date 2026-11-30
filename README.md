@@ -15,27 +15,30 @@ con [pytr](https://github.com/pytr-org/pytr) y me enseña un dashboard con mis
 gastos por categoría, objetivos de ahorro mensuales, cuánto puedo gastar cada
 día para cumplirlos y cómo va mi cartera.
 
-Mis credenciales y mis datos no salen de mi ordenador: pytr guarda la sesión en
-`~/.pytr` y todo lo demás vive en `data/` (una base SQLite excluida de git).
+Mis credenciales y mis datos no salen de mi ordenador: el teléfono y el PIN se
+guardan en el almacén seguro del sistema y todo lo demás vive en la carpeta de
+datos del usuario (`%LOCALAPPDATA%\Finanzas` en Windows; se puede cambiar con
+`FINANZAS_DATA_DIR`).
 
 ## Cómo lo uso
 
 ```bash
-pip install -r requirements.txt
+pip install -e .
 
-# Solo la primera vez: pytr pide teléfono (+34...) y PIN; luego confirmas en la app
-pytr login --store_credentials --v2
+# Solo la primera vez: pide teléfono (+34...) y PIN; luego confirmas en la app
+finanzas login
 
 # Descargar o actualizar mis movimientos y la cartera
-python -m finanzas.sync
+finanzas sync            # --full para volver a descargar todo el historial
 
 # Abrir el dashboard en http://localhost:8501
 streamlit run app.py
 ```
 
-Puedo repetir la sincronización cuando quiera: no duplica movimientos y respeta
-las categorías que he cambiado a mano. Si solo quieres probarlo, en Ajustes
-puedes activar datos de ejemplo (o usar `python -m finanzas.sync --demo`).
+Puedo repetir la sincronización cuando quiera: solo descarga lo nuevo, no
+duplica movimientos y respeta las categorías que he cambiado a mano.
+`finanzas status` dice cuándo fue la última. Si solo quieres probarlo,
+`finanzas demo` crea datos de ejemplo (y en Ajustes puedes activarlos).
 
 ## Tests
 
