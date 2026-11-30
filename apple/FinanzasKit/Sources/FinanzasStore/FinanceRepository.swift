@@ -1,6 +1,20 @@
+import CryptoKit
 import FinanceCore
 import Foundation
 import SwiftData
+
+/// Errors of repository operations, with Spanish messages for the UI.
+public enum RepositoryError: Error, Sendable, Equatable, LocalizedError {
+    case sameCategory
+    case categoryNotFound(String)
+
+    public var errorDescription: String? {
+        switch self {
+        case .sameCategory: "La categoría de destino tiene que ser otra."
+        case .categoryNotFound(let name): "No existe la categoría «\(name)»."
+        }
+    }
+}
 
 /// New and updated movements of an upsert.
 public struct UpsertResult: Sendable, Hashable {
@@ -53,7 +67,8 @@ public struct SyncLogEntry: Sendable, Hashable {
 ///
 /// It runs on its own serial executor (`@ModelActor`) and only hands out
 /// `FinanceCore` value types, so callers never touch `@Model` objects across
-/// threads. Default categories are inserted on first use.
+/// threads. Default categories are inserted on first use, and movements are
+/// recategorized when the shared rules change.
 @ModelActor
 public actor FinanceRepository {
     private var spec: CategorySpec = .bundled
@@ -67,24 +82,32 @@ public actor FinanceRepository {
 
     // MARK: - Movements
 
-    /// Inserts or updates movements, categorizing them with the current rules.
-    /// Manual categories are kept. Unknown categories are created as spending.
+    /// Inserts or updates movements, categorizing them with the current rules and
+    /// their icon hint. Manual categories are kept. Unknown categories are created
+    /// as spending. Movements that arrive unchanged are not counted.
     @discardableResult
     public func upsert(transactions: [ImportedTransaction]) throws -> UpsertResult {
         try ensureSeeded()
-        let categorizer = try makeCategorizer()
+        let categorize = try makeCategorize()
         let normalizer = MerchantNormalizer(spec: spec)
         var existing = Dictionary(try fetchAll(TransactionRecord.self).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var knownCategories = Set(try fetchAll(CategoryRecord.self).map(\.name))
         var result = UpsertResult(new: 0, updated: 0)
 
         for tx in transactions {
-            let category: String
             let merchant = normalizer.normalize(tx.title)
+            let category: String
             if let record = existing[tx.id] {
+                let hint = tx.categoryHint ?? record.categoryHint
                 category =
                     record.categoryManual
-                    ? record.category : categorizer.categorize(title: tx.title, eventType: tx.eventType, amount: tx.amount)
+                    ? record.category : categorize(tx.title, tx.eventType, tx.amount, hint)
+                let unchanged =
+                    record.timestamp == tx.timestamp && record.date == tx.date.iso && record.title == tx.title
+                    && record.subtitle == tx.subtitle && record.eventType == tx.eventType && record.amount == tx.amount
+                    && record.currency == tx.currency && record.category == category && record.merchant == merchant
+                    && (tx.categoryHint == nil || record.categoryHint == tx.categoryHint)
+                if unchanged { continue }
                 record.timestamp = tx.timestamp
                 record.date = tx.date.iso
                 record.title = tx.title
@@ -94,13 +117,14 @@ public actor FinanceRepository {
                 record.currency = tx.currency
                 record.category = category
                 record.merchant = merchant
+                record.categoryHint = hint
                 result.updated += 1
             } else {
-                category = categorizer.categorize(title: tx.title, eventType: tx.eventType, amount: tx.amount)
+                category = categorize(tx.title, tx.eventType, tx.amount, tx.categoryHint)
                 let record = TransactionRecord(
                     id: tx.id, timestamp: tx.timestamp, date: tx.date.iso, title: tx.title, subtitle: tx.subtitle,
                     eventType: tx.eventType, amount: tx.amount, currency: tx.currency, category: category,
-                    merchant: merchant)
+                    merchant: merchant, categoryHint: tx.categoryHint)
                 modelContext.insert(record)
                 existing[tx.id] = record
                 result.new += 1
@@ -117,10 +141,18 @@ public actor FinanceRepository {
     @discardableResult
     public func recategorizeAll() throws -> Int {
         try ensureSeeded()
-        let categorizer = try makeCategorizer()
+        return try recategorize()
+    }
+
+    private func recategorize() throws -> Int {
+        let categorize = try makeCategorize()
+        var knownCategories = Set(try fetchAll(CategoryRecord.self).map(\.name))
         let records = try fetchAll(TransactionRecord.self).filter { !$0.categoryManual }
         for record in records {
-            record.category = categorizer.categorize(title: record.title, eventType: record.eventType, amount: record.amount)
+            record.category = categorize(record.title, record.eventType, record.amount, record.categoryHint)
+            if knownCategories.insert(record.category).inserted {
+                modelContext.insert(CategoryRecord(name: record.category, kind: .expense))
+            }
         }
         try modelContext.save()
         return records.count
@@ -138,8 +170,7 @@ public actor FinanceRepository {
     public func resetCategory(transactionID: String) throws {
         guard let record = try transactionRecord(transactionID) else { return }
         record.categoryManual = false
-        record.category = try makeCategorizer().categorize(
-            title: record.title, eventType: record.eventType, amount: record.amount)
+        record.category = try makeCategorize()(record.title, record.eventType, record.amount, record.categoryHint)
         try modelContext.save()
     }
 
@@ -162,7 +193,8 @@ public actor FinanceRepository {
             id: record.id, timestamp: record.timestamp,
             date: CalendarDay(iso: record.date) ?? CalendarDay(date: record.timestamp), title: record.title,
             subtitle: record.subtitle, eventType: record.eventType, amount: record.amount, currency: record.currency,
-            category: record.category, categoryManual: record.categoryManual, merchant: record.merchant)
+            category: record.category, categoryManual: record.categoryManual, merchant: record.merchant,
+            categoryHint: record.categoryHint)
     }
 
     // MARK: - Categories
@@ -192,32 +224,49 @@ public actor FinanceRepository {
         try modelContext.save()
     }
 
-    /// Deletes a category, moving its movements (marked as manual) and rules to
-    /// `target`, and dropping its budgets. Returns how many movements moved.
+    /// Deletes a category and moves its movements, rules and budgets to `target`
+    /// (a month's budget is dropped when `target` already has one). The category is
+    /// remembered as deleted, so neither the default rules nor the next sync bring
+    /// it back. Returns how many movements moved.
     @discardableResult
     public func deleteCategory(_ name: String, reassignTo target: String) throws -> Int {
-        guard name != target else { return 0 }
+        guard name != target else { throw RepositoryError.sameCategory }
         try ensureSeeded()
         let categories = try fetchAll(CategoryRecord.self)
-        if !categories.contains(where: { $0.name == target }) {
-            modelContext.insert(CategoryRecord(name: target, kind: .expense))
-        }
+        guard categories.contains(where: { $0.name == name }) else { throw RepositoryError.categoryNotFound(name) }
+        guard categories.contains(where: { $0.name == target }) else { throw RepositoryError.categoryNotFound(target) }
+
         let moved = try fetchAll(TransactionRecord.self).filter { $0.category == name }
-        for record in moved {
-            record.category = target
-            record.categoryManual = true
-        }
+        for record in moved { record.category = target }
         for rule in try fetchAll(RuleRecord.self) where rule.category == name {
             rule.category = target
         }
-        for budget in try fetchAll(BudgetRecord.self) where budget.category == name {
-            modelContext.delete(budget)
+        let budgets = try fetchAll(BudgetRecord.self)
+        let targetKeys = Set(budgets.filter { $0.category == target }.map(\.month))
+        for budget in budgets where budget.category == name {
+            if targetKeys.contains(budget.month) {
+                modelContext.delete(budget)
+            } else {
+                budget.category = target
+                budget.key = BudgetRecord.key(month: budget.month, category: target)
+            }
         }
         for record in categories where record.name == name {
             modelContext.delete(record)
         }
+
+        var deleted = try deletedCategories().mapValues { $0 == name ? target : $0 }
+        deleted[name] = target
+        deleted[target] = nil
+        try setSetting(FinanceRepository.deletedCategoriesKey, json: deleted)
         try modelContext.save()
         return moved.count
+    }
+
+    /// Deleted categories and where their movements go now.
+    public func deletedCategories() throws -> [String: String] {
+        guard let text = try setting(FinanceRepository.deletedCategoriesKey) else { return [:] }
+        return (try? JSONDecoder().decode([String: String].self, from: Data(text.utf8))) ?? [:]
     }
 
     // MARK: - Rules
@@ -380,20 +429,75 @@ public actor FinanceRepository {
         return try modelContext.fetch(descriptor).first
     }
 
-    private func makeCategorizer() throws -> Categorizer {
+    // MARK: - Categorization and settings
+
+    static let deletedCategoriesKey = "deletedCategories"
+    static let rulesFingerprintKey = "rulesFingerprint"
+
+    /// `categorize` with the user rules and the icon hint, never returning a deleted category.
+    private func makeCategorize() throws -> (String, String, Double, String?) -> String {
         let rules = try fetchAll(RuleRecord.self)
             .sorted { $0.position < $1.position }
             .map { UserRule(pattern: $0.pattern, category: $0.category) }
-        return Categorizer(spec: spec, userRules: rules)
+        let categorizer = Categorizer(spec: spec, userRules: rules)
+        let deleted = try deletedCategories()
+        return { title, eventType, amount, hint in
+            var category = categorizer.categorize(title: title, eventType: eventType, amount: amount, hint: hint)
+            var seen: Set<String> = []
+            while let next = deleted[category], seen.insert(category).inserted {
+                category = next
+            }
+            return category
+        }
     }
 
-    /// Inserts the spec's categories that are missing (like `INSERT OR IGNORE`).
+    private func setting(_ key: String) throws -> String? {
+        try fetchAll(SettingRecord.self).first { $0.key == key }?.value
+    }
+
+    private func setSetting(_ key: String, value: String?) throws {
+        let existing = try fetchAll(SettingRecord.self).first { $0.key == key }
+        switch (existing, value) {
+        case (let record?, let value?): record.value = value
+        case (let record?, nil): modelContext.delete(record)
+        case (nil, let value?): modelContext.insert(SettingRecord(key: key, value: value))
+        case (nil, nil): break
+        }
+    }
+
+    private func setSetting(_ key: String, json: [String: String]) throws {
+        let data = try JSONEncoder().encode(json)
+        try setSetting(key, value: json.isEmpty ? nil : String(decoding: data, as: UTF8.self))
+    }
+
+    /// Identifies the shared classification rules, to recategorize when they change.
+    static func rulesFingerprint(_ spec: CategorySpec) -> String {
+        var parts = spec.merchantRules.map { "r\t\($0.pattern)\t\($0.category)" }
+        parts += spec.eventTypes.sorted { $0.key < $1.key }.map { "e\t\($0.key)\t\($0.value)" }
+        parts += spec.textFirstEventTypes.sorted().map { "t\t\($0)" }
+        parts.append("f\t\(spec.fallback.positive)\t\(spec.fallback.negative)")
+        if let hints = spec.iconHints {
+            parts.append("h\t\(hints.pattern)")
+            parts += hints.categories.sorted { $0.key < $1.key }.map { "c\t\($0.key)\t\($0.value)" }
+        }
+        let digest = SHA256.hash(data: Data(parts.joined(separator: "\n").utf8))
+        return digest.map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// Inserts the spec's categories that are missing and not deleted (like
+    /// `INSERT OR IGNORE`), and recategorizes when the shared rules changed.
     private func ensureSeeded() throws {
         guard !seeded else { return }
         let existing = Set(try fetchAll(CategoryRecord.self).map(\.name))
-        for category in spec.categories where !existing.contains(category.name) {
+        let deleted = try deletedCategories()
+        for category in spec.categories where !existing.contains(category.name) && deleted[category.name] == nil {
             modelContext.insert(
                 CategoryRecord(name: category.name, kind: category.kind, fixed: category.fixed, baseline: category.baseline))
+        }
+        let fingerprint = FinanceRepository.rulesFingerprint(spec)
+        if try setting(FinanceRepository.rulesFingerprintKey) != fingerprint {
+            _ = try recategorize()
+            try setSetting(FinanceRepository.rulesFingerprintKey, value: fingerprint)
         }
         try modelContext.save()
         seeded = true
