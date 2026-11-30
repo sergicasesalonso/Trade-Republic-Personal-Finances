@@ -1,0 +1,49 @@
+{
+  "$comment": "Tokens de diseño compartidos por la app de escritorio y la app nativa. Origen y contrastes en design/DESIGN.md.",
+  "version": 1,
+  "color": {
+    "dark": {
+      "bg": "#000000",
+      "surface": "#151515",
+      "surface2": "#202020",
+      "text": "#FFFFFF",
+      "ink": "#FFFFFF",
+      "muted": "#93969A",
+      "hairline": "#202020",
+      "inputBorder": "#2E2F30",
+      "positive": "#02CA50",
+      "negative": "#FF4034"
+    },
+    "light": {
+      "bg": "#FFFFFF",
+      "surface": "#F2F3F4",
+      "surface2": "#E6E7E9",
+      "text": "#000000",
+      "ink": "#202020",
+      "muted": "#6A6B6D",
+      "hairline": "#E6E7E9",
+      "inputBorder": "#B5B7BA",
+      "positive": "#007A35",
+      "negative": "#C9241A"
+    },
+    "chart": {
+      "neutralBar": "#8A8D91",
+      "positive": "#00A843",
+      "negative": "#F0392D",
+      "categoricalDark": ["#FFFFFF", "#B5B7BA", "#93969A", "#6A6B6D", "#4A4C4F", "#E6E7E9", "#3F4041", "#2E2F30"],
+      "categoricalLight": ["#000000", "#4A4C4F", "#6A6B6D", "#93969A", "#B5B7BA", "#2E2F30", "#3F4041", "#E6E7E9"]
+    }
+  },
+  "radius": { "card": 8, "control": 6, "bar": 4, "frame": 12, "avatar": 9999 },
+  "spacing": [4, 8, 12, 16, 20, 24, 32, 46],
+  "layout": { "pagePaddingMobile": 16, "pagePaddingDesktop": 32, "maxContentWidth": 1100, "rowMinHeight": 64, "avatar": 40, "progressHeight": 6, "buttonHeight": 40 },
+  "type": {
+    "hero":    { "size": 40, "sizeCompact": 32, "weight": 700, "tracking": -0.02 },
+    "title":   { "size": 28, "sizeCompact": 24, "weight": 700, "tracking": -0.01 },
+    "section": { "size": 20, "weight": 600, "tracking": -0.005 },
+    "row":     { "size": 16, "weight": 500, "tracking": 0 },
+    "body":    { "size": 15, "weight": 400, "tracking": 0 },
+    "caption": { "size": 13, "weight": 400, "tracking": 0 }
+  },
+  "format": { "locale": "es_ES", "currency": "EUR", "minusSign": "\u2212", "tabularNumbers": true }
+}
