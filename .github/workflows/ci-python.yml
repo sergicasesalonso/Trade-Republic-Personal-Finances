@@ -1,0 +1,41 @@
+name: Escritorio (Python)
+
+on:
+  push:
+    branches: [main, "release/**"]
+    paths-ignore: ["apple/**", "**.md"]
+  pull_request:
+    paths-ignore: ["apple/**", "**.md"]
+
+concurrency:
+  group: python-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  privacy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/check_no_personal_data.sh
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        python: ["3.11", "3.12"]
+    runs-on: ${{ matrix.os }}
+    env:
+      TZ: Europe/Madrid
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Instalar
+        run: uv pip install -e ".[dev]"
+      - name: Lint
+        run: uv run --no-sync ruff check .
+      - name: Tests
+        run: uv run --no-sync pytest -q
