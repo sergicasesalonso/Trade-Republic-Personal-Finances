@@ -4,8 +4,8 @@ import streamlit as st
 
 from finanzas import db
 from finanzas.categories import KINDS
-from finanzas.ui import data
 from finanzas.ui import components as ui
+from finanzas.ui import data
 
 ui.page_header("Ajustes")
 

@@ -5,8 +5,8 @@ import re
 import streamlit as st
 
 from finanzas import db
-from finanzas.ui import data, fmt
 from finanzas.ui import components as ui
+from finanzas.ui import data, fmt
 
 MAX_ROWS = 300
 
