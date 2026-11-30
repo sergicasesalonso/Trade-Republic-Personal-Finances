@@ -1,13 +1,20 @@
-"""Base de datos SQLite local con movimientos, categorías, reglas y objetivos."""
+"""Base de datos SQLite local con movimientos, categorías, reglas y objetivos.
 
+El esquema se versiona con ``PRAGMA user_version``: ``SCHEMA`` es la versión 0
+(la de las primeras versiones del programa) y cada función de ``MIGRATIONS``
+sube una versión. Al abrir la base se aplican las que falten, sin perder datos.
+"""
+
+import json
 import sqlite3
+from collections.abc import Callable
 from contextlib import contextmanager
 from pathlib import Path
 
 import pandas as pd
 
 from . import config
-from .categories import DEFAULT_CATEGORIES, DEFAULT_FIXED, categorize
+from .categories import BASELINE_INCOME, DEFAULT_CATEGORIES, DEFAULT_FIXED, categorize, normalize_merchant
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS transactions (
@@ -67,22 +74,111 @@ TOTAL = "__TOTAL__"
 SAVINGS = "__AHORRO__"
 
 
+# --- Migraciones -----------------------------------------------------------
+
+def _columns(conn, table: str) -> set[str]:
+    return {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
+
+
+def _m1_sync_log_and_settings(conn) -> None:
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS sync_log (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            started_at  TEXT NOT NULL,
+            finished_at TEXT,
+            status      TEXT NOT NULL CHECK (status IN ('ok','error','login_required')),
+            new         INTEGER NOT NULL DEFAULT 0,
+            updated     INTEGER NOT NULL DEFAULT 0,
+            message     TEXT
+        )""")
+    conn.execute("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)")
+
+
+def _m2_category_baseline(conn) -> None:
+    """``baseline``: ingreso recurrente (nómina, intereses) que cuenta para los ingresos previstos."""
+    if "baseline" not in _columns(conn, "categories"):
+        conn.execute("ALTER TABLE categories ADD COLUMN baseline INTEGER NOT NULL DEFAULT 0")
+    conn.executemany("UPDATE categories SET baseline = 1 WHERE name = ?", [(n,) for n in BASELINE_INCOME])
+
+
+def _m3_transaction_merchant(conn) -> None:
+    """``merchant``: nombre del comercio normalizado, para agrupar y buscar."""
+    if "merchant" not in _columns(conn, "transactions"):
+        conn.execute("ALTER TABLE transactions ADD COLUMN merchant TEXT")
+    rows = conn.execute("SELECT id, title FROM transactions").fetchall()
+    conn.executemany("UPDATE transactions SET merchant = ? WHERE id = ?",
+                     [(normalize_merchant(r[1]), r[0]) for r in rows])
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_tx_merchant ON transactions(merchant)")
+
+
+# MIGRATIONS[i] lleva la base de la versión i a la i + 1.
+MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [
+    _m1_sync_log_and_settings,
+    _m2_category_baseline,
+    _m3_transaction_merchant,
+]
+SCHEMA_VERSION = len(MIGRATIONS)
+
+
+def schema_version(conn) -> int:
+    return conn.execute("PRAGMA user_version").fetchone()[0]
+
+
+def migrate(conn) -> int:
+    """Aplica las migraciones pendientes, cada una en su propia transacción.
+
+    ``BEGIN IMMEDIATE`` bloquea la base mientras tanto, así que si la app y el
+    agente la abren a la vez, solo uno migra. Devuelve la versión final.
+    """
+    conn.commit()
+    while schema_version(conn) < SCHEMA_VERSION:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            version = schema_version(conn)  # otro proceso pudo migrar mientras esperábamos
+            if version < SCHEMA_VERSION:
+                MIGRATIONS[version](conn)
+                conn.execute(f"PRAGMA user_version = {version + 1}")
+            conn.commit()
+        except BaseException:
+            conn.rollback()
+            raise
+    return schema_version(conn)
+
+
 @contextmanager
 def connect(path: Path | None = None):
     path = Path(path or config.DB_PATH)
     path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(path)
+    conn = sqlite3.connect(path, timeout=30)
     conn.row_factory = sqlite3.Row
     try:
         conn.executescript(SCHEMA)
+        migrate(conn)
         conn.executemany(
-            "INSERT OR IGNORE INTO categories(name, kind, fixed) VALUES (?, ?, ?)",
-            [(n, k, int(n in DEFAULT_FIXED)) for n, k in DEFAULT_CATEGORIES.items()],
+            "INSERT OR IGNORE INTO categories(name, kind, fixed, baseline) VALUES (?, ?, ?, ?)",
+            [(n, k, int(n in DEFAULT_FIXED), int(n in BASELINE_INCOME)) for n, k in DEFAULT_CATEGORIES.items()],
         )
         yield conn
         conn.commit()
     finally:
         conn.close()
+
+
+# --- Ajustes ---------------------------------------------------------------
+
+def get_setting(conn, key: str, default=None):
+    row = conn.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+    return default if row is None else json.loads(row[0])
+
+
+def set_setting(conn, key: str, value) -> None:
+    if value is None:
+        conn.execute("DELETE FROM settings WHERE key = ?", (key,))
+    else:
+        conn.execute(
+            "INSERT INTO settings(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            (key, json.dumps(value, ensure_ascii=False)),
+        )
 
 
 # --- Movimientos -----------------------------------------------------------
@@ -91,9 +187,19 @@ def user_rules(conn) -> list[tuple[str, str]]:
     return [(r["pattern"], r["category"]) for r in conn.execute("SELECT pattern, category FROM rules ORDER BY id")]
 
 
+def _categorizer(conn) -> Callable[[str, str, float], str]:
+    """``categorize`` con las reglas del usuario."""
+    rules = user_rules(conn)
+
+    def run(title: str, event_type: str, amount: float) -> str:
+        return categorize(title, event_type, amount, rules)
+
+    return run
+
+
 def upsert_transactions(conn, rows: list[dict]) -> tuple[int, int]:
     """Inserta o actualiza movimientos. Respeta las categorías puestas a mano."""
-    rules = user_rules(conn)
+    categorize_row = _categorizer(conn)
     new = updated = 0
     for r in rows:
         existing = conn.execute(
@@ -102,18 +208,18 @@ def upsert_transactions(conn, rows: list[dict]) -> tuple[int, int]:
         if existing and existing["category_manual"]:
             category = existing["category"]
         else:
-            category = categorize(r["title"], r["event_type"], r["amount"], rules)
+            category = categorize_row(r["title"], r["event_type"], r["amount"])
         conn.execute(
             """INSERT INTO transactions(id, timestamp, date, title, subtitle, event_type,
-                                        amount, currency, category)
+                                        amount, currency, category, merchant)
                VALUES (:id, :timestamp, :date, :title, :subtitle, :event_type,
-                       :amount, :currency, :category)
+                       :amount, :currency, :category, :merchant)
                ON CONFLICT(id) DO UPDATE SET
                    timestamp=excluded.timestamp, date=excluded.date, title=excluded.title,
                    subtitle=excluded.subtitle, event_type=excluded.event_type,
                    amount=excluded.amount, currency=excluded.currency,
-                   category=excluded.category""",
-            {**r, "category": category},
+                   category=excluded.category, merchant=excluded.merchant""",
+            {**r, "category": category, "merchant": normalize_merchant(r["title"])},
         )
         if existing:
             updated += 1
@@ -123,15 +229,20 @@ def upsert_transactions(conn, rows: list[dict]) -> tuple[int, int]:
     return new, updated
 
 
+def known_ids(conn) -> set[str]:
+    return {r[0] for r in conn.execute("SELECT id FROM transactions")}
+
+
 def recategorize_all(conn) -> int:
     """Vuelve a aplicar las reglas a todos los movimientos no editados a mano."""
-    rules = user_rules(conn)
+    categorize_row = _categorizer(conn)
     rows = conn.execute(
         "SELECT id, title, event_type, amount FROM transactions WHERE category_manual = 0"
     ).fetchall()
     for r in rows:
-        cat = categorize(r["title"], r["event_type"], r["amount"], rules)
+        cat = categorize_row(r["title"], r["event_type"], r["amount"])
         conn.execute("UPDATE transactions SET category = ? WHERE id = ?", (cat, r["id"]))
+        conn.execute("INSERT OR IGNORE INTO categories(name, kind) VALUES (?, 'gasto')", (cat,))
     return len(rows)
 
 
@@ -143,7 +254,8 @@ def set_category(conn, tx_id: str, category: str) -> None:
 
 def transactions_df(conn) -> pd.DataFrame:
     df = pd.read_sql_query(
-        """SELECT t.*, COALESCE(c.kind, 'gasto') AS kind, COALESCE(c.fixed, 0) AS fixed
+        """SELECT t.*, COALESCE(c.kind, 'gasto') AS kind, COALESCE(c.fixed, 0) AS fixed,
+                  COALESCE(c.baseline, 0) AS baseline
            FROM transactions t LEFT JOIN categories c ON c.name = t.category
            ORDER BY t.timestamp DESC""",
         conn,
@@ -156,16 +268,19 @@ def transactions_df(conn) -> pd.DataFrame:
 # --- Categorías y reglas ---------------------------------------------------
 
 def categories_df(conn) -> pd.DataFrame:
-    df = pd.read_sql_query("SELECT name, kind, fixed FROM categories ORDER BY kind, name", conn)
+    df = pd.read_sql_query("SELECT name, kind, fixed, baseline FROM categories ORDER BY kind, name", conn)
     df["fixed"] = df["fixed"].astype(bool)
+    df["baseline"] = df["baseline"].astype(bool)
     return df
 
 
-def save_category(conn, name: str, kind: str, fixed: bool = False) -> None:
+def save_category(conn, name: str, kind: str, fixed: bool = False, baseline: bool | None = None) -> None:
+    """Crea o actualiza una categoría. ``baseline=None`` conserva el valor que tuviera."""
     conn.execute(
-        "INSERT INTO categories(name, kind, fixed) VALUES (?, ?, ?) "
-        "ON CONFLICT(name) DO UPDATE SET kind=excluded.kind, fixed=excluded.fixed",
-        (name, kind, int(bool(fixed))),
+        "INSERT INTO categories(name, kind, fixed, baseline) VALUES (?, ?, ?, ?) "
+        "ON CONFLICT(name) DO UPDATE SET kind=excluded.kind, fixed=excluded.fixed"
+        + (", baseline=excluded.baseline" if baseline is not None else ""),
+        (name, kind, int(bool(fixed)), int(bool(baseline))),
     )
 
 
@@ -227,3 +342,17 @@ def snapshots_df(conn) -> pd.DataFrame:
     df = pd.read_sql_query("SELECT * FROM snapshots ORDER BY taken_at", conn)
     df["taken_at"] = pd.to_datetime(df["taken_at"])
     return df
+
+
+# --- Registro de sincronizaciones ------------------------------------------
+
+def log_sync(conn, started_at: str, finished_at: str, status: str, new: int = 0, updated: int = 0,
+             message: str | None = None) -> None:
+    conn.execute(
+        "INSERT INTO sync_log(started_at, finished_at, status, new, updated, message) VALUES (?, ?, ?, ?, ?, ?)",
+        (started_at, finished_at, status, new, updated, message),
+    )
+
+
+def sync_log_df(conn, limit: int = 50) -> pd.DataFrame:
+    return pd.read_sql_query("SELECT * FROM sync_log ORDER BY id DESC LIMIT ?", conn, params=(limit,))
