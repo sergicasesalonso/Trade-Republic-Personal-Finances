@@ -33,9 +33,10 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: ${{ matrix.python }}
+          activate-environment: true
       - name: Instalar
         run: uv pip install -e ".[dev]"
       - name: Lint
-        run: uv run --no-sync ruff check .
+        run: ruff check .
       - name: Tests
-        run: uv run --no-sync pytest -q
+        run: pytest -q
