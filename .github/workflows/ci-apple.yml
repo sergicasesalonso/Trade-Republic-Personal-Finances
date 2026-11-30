@@ -3,9 +3,9 @@ name: App nativa (iOS/macOS)
 on:
   push:
     branches: [main, "release/**"]
-    paths: ["apple/**", "shared/**", ".github/workflows/ci-apple.yml"]
+    paths: ["apple/**", "shared/**", "scripts/sync_shared.sh", ".github/workflows/ci-apple.yml"]
   pull_request:
-    paths: ["apple/**", "shared/**", ".github/workflows/ci-apple.yml"]
+    paths: ["apple/**", "shared/**", "scripts/sync_shared.sh", ".github/workflows/ci-apple.yml"]
   workflow_dispatch:
 
 concurrency:
@@ -16,10 +16,28 @@ jobs:
   kit:
     name: FinanzasKit (swift test)
     runs-on: macos-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Xcode
-        run: sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)" && xcodebuild -version
+
+      - name: categories.json sincronizado con shared/
+        run: bash scripts/sync_shared.sh --check
+
+      - name: Xcode más reciente
+        id: xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          xcodebuild -version
+          swift --version
+          echo "version=$(xcodebuild -version | tr '\n' ' ' | tr -cs 'A-Za-z0-9.' '-')" >> "$GITHUB_OUTPUT"
+
+      - name: Caché de .build
+        uses: actions/cache@v4
+        with:
+          path: apple/FinanzasKit/.build
+          key: spm-${{ runner.os }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('apple/FinanzasKit/Package.swift', 'apple/FinanzasKit/Package.resolved') }}-${{ hashFiles('apple/FinanzasKit/**/*.swift') }}
+          restore-keys: |
+            spm-${{ runner.os }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('apple/FinanzasKit/Package.swift', 'apple/FinanzasKit/Package.resolved') }}-
+
       - name: swift test
-        if: hashFiles('apple/FinanzasKit/Package.swift') != ''
         run: swift test --package-path apple/FinanzasKit
