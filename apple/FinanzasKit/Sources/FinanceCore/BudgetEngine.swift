@@ -56,6 +56,7 @@ public struct BudgetEngine: Sendable {
         var category: String
         var kind: CategoryKind
         var fixed: Bool
+        var baseline: Bool
     }
 
     let rows: [Row]
@@ -67,7 +68,8 @@ public struct BudgetEngine: Sendable {
         rows = transactions.map { tx in
             Row(
                 day: tx.date, month: tx.month, amount: tx.amount, category: tx.category,
-                kind: categories.kind(of: tx.category), fixed: categories.isFixed(tx.category))
+                kind: categories.kind(of: tx.category), fixed: categories.isFixed(tx.category),
+                baseline: categories.isBaseline(tx.category))
         }
     }
 
@@ -82,8 +84,10 @@ public struct BudgetEngine: Sendable {
         -rows.reduce(0.0) { $1.kind == .expense ? $0 + $1.amount : $0 }
     }
 
-    static func income<S: Sequence>(_ rows: S) -> Double where S.Element == Row {
-        rows.reduce(0.0) { $1.kind == .income ? $0 + $1.amount : $0 }
+    /// Recurring income: only `baseline` categories (salary, interest...), so one-off
+    /// Bizums, refunds or dividends do not inflate the month's budget.
+    static func baselineIncome<S: Sequence>(_ rows: S) -> Double where S.Element == Row {
+        rows.reduce(0.0) { $1.kind == .income && $1.baseline ? $0 + $1.amount : $0 }
     }
 
     // MARK: - Overview
@@ -125,11 +129,16 @@ public struct BudgetEngine: Sendable {
 
     // MARK: - Expectations
 
-    /// Income of the month or, if higher, the average of the 3 previous months with data.
+    /// Recurring (baseline) income of the month or, if higher, its average over the
+    /// 3 previous months with data.
     public func expectedIncome(month: YearMonth) -> Double {
-        let this = BudgetEngine.income(rows.lazy.filter { $0.month == month })
-        let previous = BudgetEngine.overview(rows.filter { $0.month < month }).suffix(3)
-        let average = previous.isEmpty ? 0 : previous.reduce(0) { $0 + $1.income } / Double(previous.count)
+        let this = BudgetEngine.baselineIncome(rows.lazy.filter { $0.month == month })
+        let previousMonths = Set(rows.map(\.month)).filter { $0 < month }.sorted().suffix(3)
+        let average =
+            previousMonths.isEmpty
+            ? 0
+            : previousMonths.reduce(0.0) { total, m in total + BudgetEngine.baselineIncome(rows.lazy.filter { $0.month == m }) }
+                / Double(previousMonths.count)
         return max(this, average)
     }
 
