@@ -24,6 +24,23 @@ venv/
 design/reference/
 design/screenshots/
 
-.gitignore
 .claude/
 
+
+# Herramientas y builds
+.ruff_cache/
+.mypy_cache/
+dist/
+build/
+*.egg-info/
+.coverage
+htmlcov/
+
+# Apple
+apple/**/*.xcodeproj/
+apple/**/xcuserdata/
+apple/.build/
+apple/**/.build/
+apple/**/.swiftpm/
+DerivedData/
+*.xcresult
