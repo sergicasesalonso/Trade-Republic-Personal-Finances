@@ -6,9 +6,9 @@ import Foundation
 public protocol TradeRepublicService: Sendable {
     /// Resumes the saved session. `false` means a new login is needed.
     func resumeSession() async throws -> Bool
-    /// Timeline transactions, newest first, fetched page by page until a page
-    /// contains only ids in `knownIDs` or events that are not money movements
-    /// (or there are no more pages).
+    /// Timeline transactions, newest first, fetched page by page while
+    /// `cursors.after` is set, stopping early at the first page that has at least
+    /// one id in `knownIDs` and no new money movement.
     func newTimelineEvents(knownIDs: Set<String>) async throws -> [JSONValue]
     /// Positions with name, quantity, average cost, price and value, plus cash.
     func portfolioSnapshot() async throws -> PortfolioSnapshot
@@ -88,13 +88,19 @@ public final class TradeRepublicClient: TradeRepublicService {
         var cursor: String?
         for _ in 0..<maxTimelinePages {
             let page = try await timelineTransactions(after: cursor)
-            var hasUnknown = false
+            var hasKnown = false
+            var hasNew = false
             for item in page.items {
                 guard let id = item["id"]?.stringValue else { continue }
                 if seen.insert(id).inserted { events.append(item) }
-                if !knownIDs.contains(id), importer.transaction(from: item) != nil { hasUnknown = true }
+                if knownIDs.contains(id) {
+                    hasKnown = true
+                } else if importer.transaction(from: item) != nil {
+                    hasNew = true
+                }
             }
-            guard hasUnknown, let next = page.after, next != cursor else { break }
+            if hasKnown && !hasNew { break }
+            guard let next = page.after, next != cursor else { break }
             cursor = next
         }
         return events
@@ -155,7 +161,8 @@ public final class TradeRepublicClient: TradeRepublicService {
                 return PortfolioAssembler.Quote(name: name, price: nil)
             }
             let ticker = try await ticker(isin: isin, exchange: exchange)
-            return PortfolioAssembler.Quote(name: name, price: PortfolioAssembler.price(from: ticker, name: name ?? ""))
+            let isBond = details["typeId"]?.stringValue?.lowercased() == "bond" || PortfolioAssembler.isBond(name: name ?? "")
+            return PortfolioAssembler.Quote(name: name, price: PortfolioAssembler.price(from: ticker, isBond: isBond))
         } catch let error as TRClientError where error.requiresLogin {
             throw error
         } catch {
@@ -199,11 +206,12 @@ public enum PortfolioAssembler {
         return (account["amount"]?.doubleValue, account["currencyId"]?.stringValue ?? "EUR")
     }
 
-    /// Last price of a ticker answer. Bonds (names with a maturity like `Mar. 2030`)
-    /// are quoted in percent and divided by 100, like pytr does.
-    public static func price(from ticker: JSONValue, name: String) -> Double? {
+    /// Last price of a ticker answer (numbers may come as strings). Bonds
+    /// (`typeId` `bond`, or a name with a maturity like `Mar. 2030`) are quoted
+    /// in percent and divided by 100.
+    public static func price(from ticker: JSONValue, isBond: Bool) -> Double? {
         guard let price = ticker["last"]?["price"]?.doubleValue else { return nil }
-        return isBond(name: name) ? price / 100 : price
+        return isBond ? price / 100 : price
     }
 
     static func isBond(name: String) -> Bool {

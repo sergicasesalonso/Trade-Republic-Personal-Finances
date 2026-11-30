@@ -19,7 +19,7 @@ struct TradeRepublicClientTests {
             makeTransport: socket.factory)
     }
 
-    @Test("timeline pagination stops at the first page with only known ids or non-movements")
+    @Test("timeline pagination stops at the first page with a known id and no new movement")
     func pagination() async throws {
         let pages: [String: JSONValue] = [
             "": ["items": [Self.event("n3"), Self.event("n2")], "cursors": ["after": "c1"]],
@@ -36,6 +36,22 @@ struct TradeRepublicClientTests {
         let events = try await client.newTimelineEvents(knownIDs: ["k1", "k0"])
         #expect(events.compactMap { $0["id"]?.stringValue } == ["n3", "n2", "n1", "k1", "k0", "v1"])
         #expect(socket.subscriptions.map { $0["after"] ?? "missing" } == [.null, "c1", "c2"])
+        await client.socket.close()
+    }
+
+    @Test("a first page of non-movements without known ids does not stop the download")
+    func nonMovementsDoNotStop() async throws {
+        let pages: [String: JSONValue] = [
+            "": ["items": [Self.event("v1", type: "CARD_VERIFICATION")], "cursors": ["after": "c1"]],
+            "c1": ["items": [Self.event("n1")], "cursors": ["after": nil]],
+        ]
+        let socket = FakeTRServer { id, payload, transport, _ in
+            let page = pages[payload["after"]?.stringValue ?? ""] ?? ["items": []]
+            transport.push("\(id) A \((try? page.jsonString()) ?? "{}")")
+        }
+        let client = makeClient(MockServer(), socket)
+        let events = try await client.newTimelineEvents(knownIDs: ["old"])
+        #expect(events.compactMap { $0["id"]?.stringValue } == ["v1", "n1"])
         await client.socket.close()
     }
 
@@ -66,7 +82,7 @@ struct TradeRepublicClientTests {
             ],
             "cash": [["currencyId": "EUR", "amount": 1234.5]],
             "instrument:IE00TEST0001": ["shortName": "MSCI World", "exchangeIds": ["LSX", "TDG"]],
-            "instrument:DE00TEST0002": ["shortName": "Bund Mar. 2030", "exchangeIds": ["LSX"]],
+            "instrument:DE00TEST0002": ["shortName": "Bund 2030", "exchangeIds": ["LSX"], "typeId": "bond"],
             "instrument:US00NOPRICE": ["shortName": "Sin precio", "exchangeIds": []],
             "ticker:IE00TEST0001.LSX": ["last": ["price": "110.004"]],
             "ticker:DE00TEST0002.LSX": ["last": ["price": 99.5]],
