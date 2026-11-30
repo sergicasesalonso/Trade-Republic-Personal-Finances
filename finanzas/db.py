@@ -226,19 +226,28 @@ def _categorizer(conn) -> Callable[..., str]:
     return run
 
 
+_COMPARED = ("timestamp", "date", "title", "subtitle", "event_type", "amount", "currency", "category", "merchant")
+
+
 def upsert_transactions(conn, rows: list[dict]) -> tuple[int, int]:
-    """Inserta o actualiza movimientos. Respeta las categorías puestas a mano."""
+    """Inserta o actualiza movimientos. Respeta las categorías puestas a mano.
+
+    Devuelve (nuevos, actualizados); los que llegan sin cambios no cuentan.
+    """
     categorize_row = _categorizer(conn)
     new = updated = 0
     for r in rows:
-        existing = conn.execute(
-            "SELECT category, category_manual, category_hint FROM transactions WHERE id = ?", (r["id"],)
-        ).fetchone()
+        existing = conn.execute("SELECT * FROM transactions WHERE id = ?", (r["id"],)).fetchone()
         if existing and existing["category_manual"]:
             category = existing["category"]
         else:
             hint = r.get("category_hint") or (existing["category_hint"] if existing else None)
             category = categorize_row(r["title"], r["event_type"], r["amount"], hint)
+        values = {**r, "category": category, "merchant": normalize_merchant(r["title"]),
+                  "category_hint": r.get("category_hint")}
+        if existing and all(existing[k] == values[k] for k in _COMPARED if k in values) and (
+                values["category_hint"] is None or existing["category_hint"] == values["category_hint"]):
+            continue  # sin cambios
         conn.execute(
             """INSERT INTO transactions(id, timestamp, date, title, subtitle, event_type,
                                         amount, currency, category, merchant, category_hint)
@@ -250,8 +259,7 @@ def upsert_transactions(conn, rows: list[dict]) -> tuple[int, int]:
                    amount=excluded.amount, currency=excluded.currency,
                    category=excluded.category, merchant=excluded.merchant,
                    category_hint=COALESCE(excluded.category_hint, transactions.category_hint)""",
-            {**r, "category": category, "merchant": normalize_merchant(r["title"]),
-             "category_hint": r.get("category_hint")},
+            values,
         )
         if existing:
             updated += 1

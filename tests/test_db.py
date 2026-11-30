@@ -111,6 +111,15 @@ def test_icon_hint_is_stored_and_used_when_recategorizing(tmp_path):
         assert db.transactions_df(conn)["category"].tolist() == ["Supermercado"]
 
 
+def test_upsert_counts_only_real_changes(tmp_path):
+    rows = [_tx(1, "Mercadona", "CARD_TRANSACTION", -10.0), _tx(2, "Glovo", "CARD_TRANSACTION", -5.0)]
+    with db.connect(tmp_path / "t.db") as conn:
+        assert db.upsert_transactions(conn, rows) == (2, 0)
+        assert db.upsert_transactions(conn, rows) == (0, 0)
+        assert db.upsert_transactions(conn, [{**rows[0], "amount": -12.0}, rows[1]]) == (0, 1)
+        assert conn.execute("SELECT amount FROM transactions WHERE id = '1'").fetchone()[0] == -12.0
+
+
 def test_one_snapshot_per_day(tmp_path):
     pos = [{"isin": "X", "name": "X", "quantity": 1.0, "price": 10.0, "avg_cost": 9.0, "net_value": 10.0}]
     with db.connect(tmp_path / "t.db") as conn:
