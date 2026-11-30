@@ -7,7 +7,9 @@ en Swift 6 (concurrencia estricta) para iOS 18 y macOS 15, sin UIKit ni AppKit.
 
 - **FinanceCore**: lógica pura con tipos `Sendable`. Lee `categories.json`
   (`CategorySpec`), clasifica movimientos (`Categorizer`, misma lógica que
-  `finanzas/categories.py`), importa eventos del timeline (`EventImporter`),
+  `finanzas/categories.py`, con las pistas del icono de Trade Republic),
+  normaliza el nombre del comercio (`MerchantNormalizer`), importa eventos del
+  timeline (`EventImporter`),
   calcula resúmenes y el presupuesto diario (`BudgetEngine`, `DailyPlan`) y
   formatea importes en es_ES (`Money`, `SpanishDate`).
 - **TRClient**: cliente de Trade Republic, port del protocolo de pytr 0.4.10.
