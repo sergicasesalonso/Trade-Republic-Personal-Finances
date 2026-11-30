@@ -114,10 +114,10 @@ struct BudgetEngineTests {
         #expect(plan.variableBudget == 600)
         #expect(plan.daysLeft == 21)
         #expect(plan.spentToday == 25)
-        #expect(plan.perDay == (600 - 60) / 21)
-        #expect(plan.todayLeft == (600 - 60) / 21 - 25)
-        #expect(plan.remaining == 600 - 85)
-        #expect(plan.pace == 600 * 10 / 30)
+        #expect(plan.perDay == 540.0 / 21)
+        #expect(plan.todayLeft == 540.0 / 21 - 25)
+        #expect(plan.remaining == 515.0)
+        #expect(plan.pace == 200.0)
     }
 
     @Test("today before the month starts counts from the first day")
