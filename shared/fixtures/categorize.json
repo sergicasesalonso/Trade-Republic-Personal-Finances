@@ -199,6 +199,132 @@
       "amount": -20,
       "userRules": [],
       "expected": "Efectivo"
+    },
+    {
+      "title": "Coop Sweden",
+      "eventType": "CARD_TRANSACTION",
+      "amount": -12,
+      "userRules": [],
+      "expected": "Supermercado"
+    },
+    {
+      "title": "bonàrea",
+      "eventType": "CARD_TRANSACTION",
+      "amount": -15,
+      "userRules": [],
+      "expected": "Supermercado"
+    },
+    {
+      "title": "SUPERMARKET 154",
+      "eventType": "CARD_TRANSACTION",
+      "amount": -4,
+      "userRules": [],
+      "expected": "Supermercado"
+    },
+    {
+      "title": "Island Ferries Co-op",
+      "eventType": "CARD_TRANSACTION",
+      "amount": -15,
+      "userRules": [],
+      "expected": "Transporte"
+    },
+    {
+      "title": "Ryde Technology",
+      "eventType": "CARD_TRANSACTION",
+      "amount": -2,
+      "userRules": [],
+      "expected": "Transporte"
+    },
+    {
+      "title": "Esso",
+      "eventType": "CARD_TRANSACTION",
+      "amount": -40,
+      "userRules": [],
+      "expected": "Transporte"
+    },
+    {
+      "title": "Buongiorno Espressobar",
+      "eventType": "CARD_TRANSACTION",
+      "amount": -3,
+      "userRules": [],
+      "expected": "Restaurantes y bares"
+    },
+    {
+      "title": "MAX Burgers",
+      "eventType": "CARD_TRANSACTION",
+      "amount": -11,
+      "userRules": [],
+      "expected": "Restaurantes y bares"
+    },
+    {
+      "title": "KEBAB HOUSE",
+      "eventType": "CARD_TRANSACTION",
+      "amount": -8,
+      "userRules": [],
+      "expected": "Restaurantes y bares"
+    },
+    {
+      "title": "Kronans Apotek",
+      "eventType": "CARD_TRANSACTION",
+      "amount": -11,
+      "userRules": [],
+      "expected": "Salud y deporte"
+    },
+    {
+      "title": "Tabacos",
+      "eventType": "CARD_TRANSACTION",
+      "amount": -6,
+      "userRules": [],
+      "expected": "Compras"
+    },
+    {
+      "title": "Apple",
+      "eventType": "CARD_TRANSACTION",
+      "amount": -200,
+      "userRules": [],
+      "expected": "Compras"
+    },
+    {
+      "title": "Apple.com/bill",
+      "eventType": "CARD_TRANSACTION",
+      "amount": -2.99,
+      "userRules": [],
+      "expected": "Ocio y suscripciones"
+    },
+    {
+      "title": "Winamax",
+      "eventType": "CARD_TRANSACTION",
+      "amount": -5,
+      "userRules": [],
+      "expected": "Ocio y suscripciones"
+    },
+    {
+      "title": "BET365",
+      "eventType": "PAYMENT_BIZUM_C2ER_INCOMING",
+      "amount": -35,
+      "userRules": [],
+      "expected": "Ocio y suscripciones"
+    },
+    {
+      "title": "Holafly",
+      "eventType": "CARD_TRANSACTION",
+      "amount": -5.5,
+      "userRules": [],
+      "expected": "Viajes"
+    },
+    {
+      "title": "Ajuntament de Barcelona",
+      "eventType": "CARD_TRANSACTION",
+      "amount": -150,
+      "userRules": [],
+      "expected": "Comisiones e impuestos"
+    },
+    {
+      "title": "Comercio Local SL",
+      "eventType": "CARD_TRANSACTION",
+      "amount": -3,
+      "userRules": [],
+      "expected": "Otros gastos"
     }
   ]
 }
