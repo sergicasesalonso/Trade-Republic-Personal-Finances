@@ -13,10 +13,12 @@ public struct ImportedTransaction: Sendable, Hashable, Identifiable {
     public var eventType: String
     public var amount: Double
     public var currency: String
+    /// Category hint from the item's `icon` (`groceries`...), if any.
+    public var categoryHint: String?
 
     public init(
         id: String, timestamp: Date, date: CalendarDay, title: String, subtitle: String = "",
-        eventType: String, amount: Double, currency: String = "EUR"
+        eventType: String, amount: Double, currency: String = "EUR", categoryHint: String? = nil
     ) {
         self.id = id
         self.timestamp = timestamp
@@ -26,6 +28,7 @@ public struct ImportedTransaction: Sendable, Hashable, Identifiable {
         self.eventType = eventType
         self.amount = amount
         self.currency = currency
+        self.categoryHint = categoryHint
     }
 }
 
@@ -43,13 +46,14 @@ public struct Transaction: Sendable, Hashable, Identifiable {
     /// The user set the category by hand; rules no longer change it.
     public var categoryManual: Bool
     public var merchant: String
+    public var categoryHint: String?
 
     public var month: YearMonth { date.yearMonth }
 
     public init(
         id: String, timestamp: Date, date: CalendarDay, title: String, subtitle: String = "",
         eventType: String, amount: Double, currency: String = "EUR", category: String,
-        categoryManual: Bool = false, merchant: String? = nil
+        categoryManual: Bool = false, merchant: String? = nil, categoryHint: String? = nil
     ) {
         self.id = id
         self.timestamp = timestamp
@@ -62,13 +66,15 @@ public struct Transaction: Sendable, Hashable, Identifiable {
         self.category = category
         self.categoryManual = categoryManual
         self.merchant = merchant ?? title
+        self.categoryHint = categoryHint
     }
 
     public init(_ imported: ImportedTransaction, category: String, categoryManual: Bool = false, merchant: String? = nil) {
         self.init(
             id: imported.id, timestamp: imported.timestamp, date: imported.date, title: imported.title,
             subtitle: imported.subtitle, eventType: imported.eventType, amount: imported.amount,
-            currency: imported.currency, category: category, categoryManual: categoryManual, merchant: merchant)
+            currency: imported.currency, category: category, categoryManual: categoryManual, merchant: merchant,
+            categoryHint: imported.categoryHint)
     }
 }
 
@@ -77,11 +83,13 @@ public struct EventImporter: Sendable {
     public let timeZone: TimeZone
     private let skipEventTypes: Set<String>
     private let skipStatuses: Set<String>
+    private let hints: Categorizer
 
     public init(spec: CategorySpec = .bundled, timeZone: TimeZone = .current) {
         self.timeZone = timeZone
         skipEventTypes = spec.importFilter.skipEventTypes
         skipStatuses = spec.importFilter.skipStatuses
+        hints = Categorizer(spec: CategorySpec(iconHints: spec.iconHints))
     }
 
     /// The movement for `event`, or `nil` when it is not a real money movement
@@ -104,7 +112,8 @@ public struct EventImporter: Sendable {
             subtitle: nonEmpty(event["subtitle"]) ?? "",
             eventType: eventType,
             amount: amount,
-            currency: nonEmpty(amountObject?["currency"]) ?? "EUR"
+            currency: nonEmpty(amountObject?["currency"]) ?? "EUR",
+            categoryHint: hints.iconHint(from: event["icon"]?.stringValue)
         )
     }
 
