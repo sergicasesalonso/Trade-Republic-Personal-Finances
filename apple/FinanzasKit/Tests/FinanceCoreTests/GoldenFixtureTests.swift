@@ -58,14 +58,41 @@ struct GoldenFixtureTests {
         }
     }
 
-    @Test("merchants.json (when present)")
+    @Test("merchants.json")
     func merchants() throws {
-        guard SharedFixtures.exists("merchants.json") else { return }
+        let cases = try SharedFixtures.cases("merchants.json")
+        #expect(!cases.isEmpty)
         let normalizer = MerchantNormalizer(spec: spec)
-        for c in try SharedFixtures.cases("merchants.json") {
-            let input = (c["title"] ?? c["input"])?.stringValue ?? ""
-            let expected = (c["expected"] ?? c["merchant"])?.stringValue
-            #expect(normalizer.normalize(input) == expected, "\(input)")
+        for c in cases {
+            let title = c["title"]?.stringValue
+            #expect(normalizer.normalize(title) == c["expected"]?.stringValue, "\(title ?? "nil")")
+        }
+    }
+
+    @Test("category_hints.json")
+    func categoryHints() throws {
+        let cases = try SharedFixtures.cases("category_hints.json")
+        #expect(!cases.isEmpty)
+        let categorizer = Categorizer(spec: spec)
+        for c in cases {
+            let icon = c["icon"]?.stringValue
+            let hint = c["hint"]?.stringValue
+            #expect(categorizer.iconHint(from: icon) == hint, "\(icon ?? "nil")")
+            let got = categorizer.categorize(
+                title: c["title"]?.stringValue, eventType: c["eventType"]?.stringValue,
+                amount: c["amount"]?.doubleValue, hint: hint)
+            #expect(got == c["expected"]?.stringValue, "\(icon ?? "nil") / \(c["title"]?.stringValue ?? "")")
+        }
+    }
+
+    @Test("every shared pattern compiles with ICU")
+    func patternsCompile() throws {
+        let patterns =
+            spec.merchantRules.map(\.pattern) + spec.merchantNormalization.steps.map(\.pattern)
+            + [spec.iconHints?.pattern].compactMap { $0 }
+        for pattern in patterns {
+            let compiles = (try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive])) != nil
+            #expect(compiles, "\(pattern)")
         }
     }
 

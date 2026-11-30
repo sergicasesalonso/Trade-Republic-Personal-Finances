@@ -74,6 +74,22 @@ struct BudgetEngineTests {
         #expect(april.expected == 700)
     }
 
+    @Test("expected income counts only baseline categories")
+    func baselineIncome() {
+        let txs: [Transaction] = [
+            .fixture("1", "2024-04-01", 1000, "Nómina e ingresos"),
+            .fixture("2", "2024-04-15", 400, "Reembolsos"),
+            .fixture("3", "2024-05-01", 1200, "Nómina e ingresos"),
+            .fixture("4", "2024-05-20", 900, "Dividendos"),
+            .fixture("5", "2024-05-31", 10, "Intereses"),
+            .fixture("6", "2024-06-03", 300, "Reembolsos"),
+        ]
+        let engine = BudgetEngine(transactions: txs, categories: table)
+        // June has no baseline income yet: average of April (1000) and May (1210).
+        #expect(engine.expectedIncome(month: month("2024-06")) == 1105)
+        #expect(engine.expectedIncome(month: month("2024-05")) == 1210)
+    }
+
     @Test("__TOTAL__ wins over __AHORRO__, which wins over category limits")
     func budgetPriority() {
         let engine = BudgetEngine(transactions: sample, categories: table)

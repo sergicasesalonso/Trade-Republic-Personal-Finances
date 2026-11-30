@@ -22,28 +22,40 @@ struct CategorySpecTests {
             {"version": 2, "somethingNew": {"a": 1},
              "categories": [{"name": "X", "kind": "rarisimo", "color": "#fff"}],
              "merchantRules": [{"pattern": "x", "category": "X", "priority": 3}],
-             "merchantNormalization": [
-                {"pattern": "^(PAYPAL \\\\*)", "replacement": ""},
-                ["\\\\s+\\\\d{4,}$", ""]
-             ]}
+             "iconHints": {"$comment": "c", "pattern": "sector-([a-z]+)", "categories": {"Food": "X"}},
+             "merchantNormalization": {"$comment": "c", "steps": [
+                {"pattern": "^paypal \\\\*", "replacement": ""},
+                {"pattern": "\\\\s+\\\\d{4,}$", "replacement": "$1"}
+             ], "titleCaseIfNoLowercase": true}}
             """
         let spec = try CategorySpec.decode(from: Data(json.utf8))
         #expect(spec.version == 2)
         #expect(spec.categories == [CategorySpec.Category(name: "X", kind: .expense)])
         #expect(spec.fallback.negative == "Otros gastos")
         #expect(spec.importFilter.skipEventTypes.isEmpty)
-        #expect(spec.merchantNormalization.count == 2)
+        #expect(spec.iconHints?.categories == ["food": "X"])
+        #expect(spec.merchantNormalization.steps.count == 2)
         let normalizer = MerchantNormalizer(spec: spec)
-        #expect(normalizer.normalize("PAYPAL *Spotify 123456") == "Spotify")
+        // Replacements are literal: "$1" is not a group reference.
+        #expect(normalizer.normalize("PAYPAL *SPOTIFY  AB 123456") == "Spotify Ab$1")
+        #expect(normalizer.normalize("PayPal *Spotify") == "Spotify")
+        #expect(normalizer.normalize("  ") == "")
+        let categorizer = Categorizer(spec: spec)
+        #expect(categorizer.iconHint(from: "logos/SECTOR-FOOD/v2") == "food")
+        #expect(categorizer.categorize(title: "?", eventType: nil, amount: -1, hint: "FOOD") == "X")
+        #expect(categorizer.categorize(title: "?", eventType: nil, amount: -1, hint: "unknown") == "Otros gastos")
     }
 
-    @Test("python replacement templates become NSRegularExpression templates")
-    func normalizerTemplates() throws {
-        let spec = CategorySpec(merchantNormalization: [
-            .init(pattern: "^(\\w+) (\\w+)$", replacement: "\\2 \\1 $"),
-            .init(pattern: "^(?<a>\\w+)", replacement: "\\g<1>!"),
-        ])
-        #expect(MerchantNormalizer(spec: spec).normalize("hola mundo") == "mundo! hola $")
+    @Test("title case and empty results")
+    func normalizerEdges() {
+        let spec = CategorySpec(
+            merchantNormalization: .init(steps: [.init(pattern: "^tienda$", replacement: "")], titleCaseIfNoLowercase: true))
+        let normalizer = MerchantNormalizer(spec: spec)
+        #expect(normalizer.normalize("BAR  PEPE\tCENTRO") == "Bar Pepe Centro")
+        #expect(normalizer.normalize("Bar PEPE") == "Bar PEPE")
+        #expect(normalizer.normalize("  TIENDA ") == "TIENDA")
+        #expect(normalizer.normalize(nil) == "")
+        #expect(MerchantNormalizer(spec: CategorySpec()).normalize(" a   b ") == "a b")
     }
 
     @Test("user rules win; invalid regex is literal and case-insensitive")
