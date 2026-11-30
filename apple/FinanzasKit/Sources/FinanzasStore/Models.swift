@@ -18,12 +18,14 @@ public final class TransactionRecord {
     /// The user chose the category; rules no longer change it.
     public var categoryManual: Bool
     public var merchant: String
+    /// Category hint from the timeline icon (`groceries`...), kept for recategorization.
+    public var categoryHint: String?
     public var note: String?
 
     public init(
         id: String, timestamp: Date, date: String, title: String, subtitle: String, eventType: String,
         amount: Double, currency: String, category: String, categoryManual: Bool = false, merchant: String,
-        note: String? = nil
+        categoryHint: String? = nil, note: String? = nil
     ) {
         self.id = id
         self.timestamp = timestamp
@@ -36,7 +38,20 @@ public final class TransactionRecord {
         self.category = category
         self.categoryManual = categoryManual
         self.merchant = merchant
+        self.categoryHint = categoryHint
         self.note = note
+    }
+}
+
+/// A small key/value setting (JSON text), e.g. deleted categories or the rules fingerprint.
+@Model
+public final class SettingRecord {
+    @Attribute(.unique) public var key: String
+    public var value: String
+
+    public init(key: String, value: String) {
+        self.key = key
+        self.value = value
     }
 }
 
@@ -163,7 +178,7 @@ public enum FinanzasSchema {
     public static var models: [any PersistentModel.Type] {
         [
             TransactionRecord.self, CategoryRecord.self, RuleRecord.self, BudgetRecord.self,
-            SnapshotRecord.self, PositionRecord.self, SyncLogRecord.self,
+            SnapshotRecord.self, PositionRecord.self, SyncLogRecord.self, SettingRecord.self,
         ]
     }
 
