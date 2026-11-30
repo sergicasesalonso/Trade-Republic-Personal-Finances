@@ -1,5 +1,7 @@
 import sqlite3
 
+import pytest
+
 from finanzas import db
 
 
@@ -99,3 +101,59 @@ def test_settings_roundtrip(tmp_path):
         assert db.get_setting(conn, "x") == {"a": [1, 2]}
         db.set_setting(conn, "x", None)
         assert db.get_setting(conn, "x") is None
+
+
+def _tx(i, title, event_type, amount):
+    return {"id": str(i), "timestamp": "2024-06-01T12:00:00", "date": "2024-06-01", "title": title,
+            "subtitle": "", "event_type": event_type, "amount": amount, "currency": "EUR"}
+
+
+def test_delete_category_moves_transactions_rules_and_budgets(tmp_path):
+    with db.connect(tmp_path / "t.db") as conn:
+        db.save_category(conn, "Café", "gasto")
+        db.add_rule(conn, "starbucks", "Café")
+        db.upsert_transactions(conn, [_tx(1, "Starbucks", "CARD_TRANSACTION", -4.0),
+                                      _tx(2, "Ryanair", "CARD_TRANSACTION", -40.0)])
+        db.set_budget(conn, "*", "Café", 30)
+        db.set_budget(conn, "*", "Viajes", 100)
+
+        assert db.delete_category(conn, "Café", "Restaurantes y bares") == 1
+        assert db.delete_category(conn, "Viajes", "Otros gastos") == 1
+
+        cats = set(db.categories_df(conn)["name"])
+        assert "Café" not in cats and "Viajes" not in cats
+        assert db.user_rules(conn) == [("starbucks", "Restaurantes y bares")]
+        assert db.budgets_for_month(conn, "2024-06") == {"Restaurantes y bares": 30, "Otros gastos": 100}
+        tx = db.transactions_df(conn).set_index("id")["category"]
+        assert tx["1"] == "Restaurantes y bares" and tx["2"] == "Otros gastos"
+
+        # Ni la próxima sincronización ni volver a abrir la base la resucitan.
+        db.upsert_transactions(conn, [_tx(2, "Ryanair", "CARD_TRANSACTION", -40.0),
+                                      _tx(3, "Vueling", "CARD_TRANSACTION", -60.0)])
+        db.recategorize_all(conn)
+        assert set(db.transactions_df(conn)["category"]) == {"Restaurantes y bares", "Otros gastos"}
+    with db.connect(tmp_path / "t.db") as conn:
+        assert "Viajes" not in set(db.categories_df(conn)["name"])
+
+        # Si se vuelve a crear, vuelve a usarse.
+        db.save_category(conn, "Viajes", "gasto")
+        db.recategorize_all(conn)
+        assert db.transactions_df(conn).set_index("id")["category"]["3"] == "Viajes"
+
+
+def test_delete_category_chains_redirects(tmp_path):
+    with db.connect(tmp_path / "t.db") as conn:
+        db.delete_category(conn, "Viajes", "Transporte")
+        db.delete_category(conn, "Transporte", "Otros gastos")
+        db.upsert_transactions(conn, [_tx(1, "Ryanair", "CARD_TRANSACTION", -40.0)])
+        assert db.transactions_df(conn)["category"].tolist() == ["Otros gastos"]
+
+
+def test_delete_category_validates_names(tmp_path):
+    with db.connect(tmp_path / "t.db") as conn:
+        with pytest.raises(ValueError):
+            db.delete_category(conn, "Viajes", "Viajes")
+        with pytest.raises(ValueError):
+            db.delete_category(conn, "No existe", "Viajes")
+        with pytest.raises(ValueError):
+            db.delete_category(conn, "Viajes", "No existe")

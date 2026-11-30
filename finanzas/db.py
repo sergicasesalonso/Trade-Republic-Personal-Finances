@@ -73,6 +73,9 @@ CREATE TABLE IF NOT EXISTS positions (
 TOTAL = "__TOTAL__"
 SAVINGS = "__AHORRO__"
 
+# Clave de ``settings`` con las categorías borradas: {borrada: categoría a la que se movió}.
+DELETED_CATEGORIES = "deleted_categories"
+
 
 # --- Migraciones -----------------------------------------------------------
 
@@ -154,9 +157,11 @@ def connect(path: Path | None = None):
     try:
         conn.executescript(SCHEMA)
         migrate(conn)
+        deleted = deleted_categories(conn)
         conn.executemany(
             "INSERT OR IGNORE INTO categories(name, kind, fixed, baseline) VALUES (?, ?, ?, ?)",
-            [(n, k, int(n in DEFAULT_FIXED), int(n in BASELINE_INCOME)) for n, k in DEFAULT_CATEGORIES.items()],
+            [(n, k, int(n in DEFAULT_FIXED), int(n in BASELINE_INCOME))
+             for n, k in DEFAULT_CATEGORIES.items() if n not in deleted],
         )
         yield conn
         conn.commit()
@@ -188,11 +193,17 @@ def user_rules(conn) -> list[tuple[str, str]]:
 
 
 def _categorizer(conn) -> Callable[[str, str, float], str]:
-    """``categorize`` con las reglas del usuario."""
+    """``categorize`` con las reglas del usuario y sin devolver categorías borradas."""
     rules = user_rules(conn)
+    deleted = deleted_categories(conn)
 
     def run(title: str, event_type: str, amount: float) -> str:
-        return categorize(title, event_type, amount, rules)
+        category = categorize(title, event_type, amount, rules)
+        seen = set()
+        while category in deleted and category not in seen:
+            seen.add(category)
+            category = deleted[category]
+        return category
 
     return run
 
@@ -282,6 +293,40 @@ def save_category(conn, name: str, kind: str, fixed: bool = False, baseline: boo
         + (", baseline=excluded.baseline" if baseline is not None else ""),
         (name, kind, int(bool(fixed)), int(bool(baseline))),
     )
+    deleted = deleted_categories(conn)
+    if deleted.pop(name, None) is not None:
+        set_setting(conn, DELETED_CATEGORIES, deleted or None)
+
+
+def deleted_categories(conn) -> dict[str, str]:
+    return get_setting(conn, DELETED_CATEGORIES, {}) or {}
+
+
+def delete_category(conn, name: str, reassign_to: str) -> int:
+    """Borra una categoría y mueve sus movimientos, reglas y objetivos a ``reassign_to``.
+
+    La categoría queda recordada como borrada, así que ni las reglas por defecto
+    ni la próxima sincronización la vuelven a crear. Devuelve los movimientos movidos.
+    """
+    if name == reassign_to:
+        raise ValueError("La categoría de destino tiene que ser otra.")
+    exists = "SELECT 1 FROM categories WHERE name = ?"
+    if conn.execute(exists, (name,)).fetchone() is None:
+        raise ValueError(f"No existe la categoría «{name}».")
+    if conn.execute(exists, (reassign_to,)).fetchone() is None:
+        raise ValueError(f"No existe la categoría «{reassign_to}».")
+
+    moved = conn.execute("UPDATE transactions SET category = ? WHERE category = ?", (reassign_to, name)).rowcount
+    conn.execute("UPDATE rules SET category = ? WHERE category = ?", (reassign_to, name))
+    conn.execute("UPDATE OR IGNORE budgets SET category = ? WHERE category = ?", (reassign_to, name))
+    conn.execute("DELETE FROM budgets WHERE category = ?", (name,))
+    conn.execute("DELETE FROM categories WHERE name = ?", (name,))
+
+    deleted = {k: (reassign_to if v == name else v) for k, v in deleted_categories(conn).items()}
+    deleted[name] = reassign_to
+    deleted.pop(reassign_to, None)
+    set_setting(conn, DELETED_CATEGORIES, deleted)
+    return moved
 
 
 def rules_df(conn) -> pd.DataFrame:
