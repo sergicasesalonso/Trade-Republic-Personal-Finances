@@ -5,6 +5,7 @@ El esquema se versiona con ``PRAGMA user_version``: ``SCHEMA`` es la versión 0
 sube una versión. Al abrir la base se aplican las que falten, sin perder datos.
 """
 
+import hashlib
 import json
 import sqlite3
 from collections.abc import Callable
@@ -14,7 +15,7 @@ from pathlib import Path
 import pandas as pd
 
 from . import config
-from .categories import BASELINE_INCOME, DEFAULT_CATEGORIES, DEFAULT_FIXED, categorize, normalize_merchant
+from .categories import BASELINE_INCOME, DEFAULT_CATEGORIES, DEFAULT_FIXED, categorize, normalize_merchant, spec
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS transactions (
@@ -75,6 +76,15 @@ SAVINGS = "__AHORRO__"
 
 # Clave de ``settings`` con las categorías borradas: {borrada: categoría a la que se movió}.
 DELETED_CATEGORIES = "deleted_categories"
+# Clave de ``settings`` con la huella de las reglas con las que se clasificó por última vez.
+RULES_FINGERPRINT = "rules_fingerprint"
+
+
+def rules_fingerprint() -> str:
+    s = spec()
+    keys = ("merchantRules", "eventTypes", "textFirstEventTypes", "fallback")
+    payload = json.dumps({k: s[k] for k in keys}, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
 
 
 # --- Migraciones -----------------------------------------------------------
@@ -163,6 +173,7 @@ def connect(path: Path | None = None):
             [(n, k, int(n in DEFAULT_FIXED), int(n in BASELINE_INCOME))
              for n, k in DEFAULT_CATEGORIES.items() if n not in deleted],
         )
+        _recategorize_if_rules_changed(conn)
         yield conn
         conn.commit()
     finally:
@@ -238,6 +249,14 @@ def upsert_transactions(conn, rows: list[dict]) -> tuple[int, int]:
             new += 1
         conn.execute("INSERT OR IGNORE INTO categories(name, kind) VALUES (?, 'gasto')", (category,))
     return new, updated
+
+
+def _recategorize_if_rules_changed(conn) -> None:
+    """Si han cambiado las reglas compartidas (categories.json), reclasifica lo no editado a mano."""
+    current = rules_fingerprint()
+    if get_setting(conn, RULES_FINGERPRINT) != current:
+        recategorize_all(conn)
+        set_setting(conn, RULES_FINGERPRINT, current)
 
 
 def known_ids(conn) -> set[str]:

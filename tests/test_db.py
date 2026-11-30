@@ -149,6 +149,21 @@ def test_delete_category_chains_redirects(tmp_path):
         assert db.transactions_df(conn)["category"].tolist() == ["Otros gastos"]
 
 
+def test_reopening_recategorizes_when_shared_rules_change(tmp_path):
+    path = tmp_path / "t.db"
+    with db.connect(path) as conn:
+        db.upsert_transactions(conn, [_tx(1, "Amigo", "PAYMENT_BIZUM_C2C_INCOMING", 20.0),
+                                      _tx(2, "Amigo", "PAYMENT_BIZUM_C2C_INCOMING", 30.0)])
+        # Como lo habrían dejado las reglas antiguas, y una corrección manual.
+        conn.execute("UPDATE transactions SET category = 'Nómina e ingresos'")
+        db.set_category(conn, "2", "Movimientos internos")
+        db.set_setting(conn, db.RULES_FINGERPRINT, "reglas-antiguas")
+    with db.connect(path) as conn:
+        tx = db.transactions_df(conn).set_index("id")["category"]
+        assert tx["1"] == "Reembolsos" and tx["2"] == "Movimientos internos"
+        assert db.get_setting(conn, db.RULES_FINGERPRINT) == db.rules_fingerprint()
+
+
 def test_delete_category_validates_names(tmp_path):
     with db.connect(tmp_path / "t.db") as conn:
         with pytest.raises(ValueError):
