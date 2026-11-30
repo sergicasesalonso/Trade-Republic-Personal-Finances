@@ -6,10 +6,10 @@ import Testing
 
 @Suite("TradeRepublicClient")
 struct TradeRepublicClientTests {
-    static func event(_ id: String) -> JSONValue {
+    static func event(_ id: String, type: String = "CARD_SUCCESSFUL_TRANSACTION") -> JSONValue {
         [
             "id": .string(id), "timestamp": "2024-05-03T12:00:00.000+0000", "title": "Mercadona",
-            "eventType": "CARD_SUCCESSFUL_TRANSACTION", "amount": ["value": -10, "currency": "EUR"],
+            "eventType": .string(type), "amount": ["value": -10, "currency": "EUR"],
         ]
     }
 
@@ -19,12 +19,12 @@ struct TradeRepublicClientTests {
             makeTransport: socket.factory)
     }
 
-    @Test("timeline pagination stops at the first page with only known ids")
+    @Test("timeline pagination stops at the first page with only known ids or non-movements")
     func pagination() async throws {
         let pages: [String: JSONValue] = [
             "": ["items": [Self.event("n3"), Self.event("n2")], "cursors": ["after": "c1"]],
             "c1": ["items": [Self.event("n1"), Self.event("k1")], "cursors": ["after": "c2"]],
-            "c2": ["items": [Self.event("k0")], "cursors": ["after": "c3"]],
+            "c2": ["items": [Self.event("k0"), Self.event("v1", type: "CARD_VERIFICATION")], "cursors": ["after": "c3"]],
             "c3": ["items": [Self.event("old")], "cursors": [:]],
         ]
         let socket = FakeTRServer { id, payload, transport, _ in
@@ -34,7 +34,7 @@ struct TradeRepublicClientTests {
         }
         let client = makeClient(MockServer(), socket)
         let events = try await client.newTimelineEvents(knownIDs: ["k1", "k0"])
-        #expect(events.compactMap { $0["id"]?.stringValue } == ["n3", "n2", "n1", "k1", "k0"])
+        #expect(events.compactMap { $0["id"]?.stringValue } == ["n3", "n2", "n1", "k1", "k0", "v1"])
         #expect(socket.subscriptions.map { $0["after"] ?? "missing" } == [.null, "c1", "c2"])
         await client.socket.close()
     }

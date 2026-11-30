@@ -7,7 +7,8 @@ public protocol TradeRepublicService: Sendable {
     /// Resumes the saved session. `false` means a new login is needed.
     func resumeSession() async throws -> Bool
     /// Timeline transactions, newest first, fetched page by page until a page
-    /// contains only ids in `knownIDs` (or there are no more pages).
+    /// contains only ids in `knownIDs` or events that are not money movements
+    /// (or there are no more pages).
     func newTimelineEvents(knownIDs: Set<String>) async throws -> [JSONValue]
     /// Positions with name, quantity, average cost, price and value, plus cash.
     func portfolioSnapshot() async throws -> PortfolioSnapshot
@@ -37,6 +38,8 @@ public final class TradeRepublicClient: TradeRepublicService {
     public let socket: TRSocket
     /// Safety limit for the timeline pagination.
     public let maxTimelinePages: Int
+    /// Decides which timeline events are movements (the others never count as new).
+    public let importer: EventImporter
     private let now: @Sendable () -> Date
 
     public init(
@@ -45,6 +48,7 @@ public final class TradeRepublicClient: TradeRepublicService {
         urlSession: URLSession = TRSession.makeURLSession(),
         makeTransport: @escaping WebSocketTransportFactory = { URLSessionWebSocketTransport() },
         maxTimelinePages: Int = 1000,
+        importer: EventImporter = EventImporter(),
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
         let session = TRSession(configuration: configuration, secureStore: secureStore, urlSession: urlSession, now: now)
@@ -52,6 +56,7 @@ public final class TradeRepublicClient: TradeRepublicService {
         login = LoginService(session: session, now: now)
         socket = TRSocket(configuration: configuration, headers: { await session.webSocketHeaders() }, makeTransport: makeTransport)
         self.maxTimelinePages = maxTimelinePages
+        self.importer = importer
         self.now = now
     }
 
@@ -87,7 +92,7 @@ public final class TradeRepublicClient: TradeRepublicService {
             for item in page.items {
                 guard let id = item["id"]?.stringValue else { continue }
                 if seen.insert(id).inserted { events.append(item) }
-                if !knownIDs.contains(id) { hasUnknown = true }
+                if !knownIDs.contains(id), importer.transaction(from: item) != nil { hasUnknown = true }
             }
             guard hasUnknown, let next = page.after, next != cursor else { break }
             cursor = next
