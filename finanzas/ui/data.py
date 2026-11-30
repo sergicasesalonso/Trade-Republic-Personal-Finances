@@ -1,5 +1,12 @@
-"""Carga de datos compartida por todas las páginas."""
+"""Carga de datos compartida por todas las páginas.
 
+La lectura de la base se guarda en caché (``st.cache_data``) con una clave que
+cambia en cuanto cambia el fichero: su fecha de modificación, si se usan los
+datos de ejemplo y el día de hoy. Cuando el agente sincroniza en segundo plano,
+la fecha cambia y la siguiente ejecución vuelve a leer.
+"""
+
+import os
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -9,16 +16,47 @@ import streamlit as st
 
 from finanzas import budget, config, db
 
-DEMO_DB = config.DATA_DIR / "demo" / "finanzas.db"
+MTIME_KEY = "_db_mtime"
+
+
+def demo_db() -> Path:
+    return config.DATA_DIR / "demo" / "finanzas.db"
 
 
 def init_state() -> None:
     """Valores de sesión compartidos (antes de pintar cualquier página)."""
-    st.session_state.setdefault("use_demo", not config.DB_PATH.exists())
+    st.session_state.setdefault("use_demo", False)
+
+
+def using_demo() -> bool:
+    return bool(st.session_state.get("use_demo"))
 
 
 def db_path() -> Path:
-    return DEMO_DB if st.session_state.get("use_demo") else config.DB_PATH
+    return demo_db() if using_demo() else config.DB_PATH
+
+
+def ensure_demo() -> Path:
+    """Crea los datos de ejemplo si todavía no existen."""
+    path = demo_db()
+    if not path.exists():
+        from finanzas.demo import build_demo
+
+        build_demo()
+    return path
+
+
+def mtime_ns(path: Path) -> int:
+    """Fecha de modificación del fichero (0 si no existe)."""
+    try:
+        return os.stat(path).st_mtime_ns
+    except OSError:
+        return 0
+
+
+def cache_key(path: Path, demo: bool, today: date | None = None) -> tuple[str, int, bool, str]:
+    """Clave de la caché: cambia si cambia el fichero, el modo de ejemplo o el día."""
+    return str(path), mtime_ns(path), bool(demo), (today or date.today()).isoformat()
 
 
 @dataclass
@@ -46,15 +84,11 @@ class Month:
     plan: budget.DailyPlan
 
 
-def load() -> Data | None:
-    """Lee la base de datos activa. None si todavía no existe."""
-    path = db_path()
-    if not path.exists():
-        return None
+def read(path: Path, today: date) -> Data:
+    """Lee la base de datos (sin caché)."""
     with db.connect(path) as conn:
         tx, cats, rules = db.transactions_df(conn), db.categories_df(conn), db.rules_df(conn)
         positions, snapshots = db.positions_df(conn), db.snapshots_df(conn)
-    today = date.today()
     current = today.strftime("%Y-%m")
     months = sorted(tx["month"].unique(), reverse=True) if not tx.empty else []
     if current not in months:
@@ -62,17 +96,41 @@ def load() -> Data | None:
     return Data(path, tx, cats, rules, positions, snapshots, today, current, months)
 
 
+@st.cache_data(show_spinner=False, max_entries=8)
+def _cached(path: str, mtime: int, demo: bool, today: str) -> Data:
+    return read(Path(path), date.fromisoformat(today))
+
+
+def load() -> Data | None:
+    """Lee la base de datos activa. None si todavía no existe."""
+    path = db_path()
+    key = cache_key(path, using_demo())
+    st.session_state[MTIME_KEY] = key[1]
+    if not key[1]:
+        return None
+    return _cached(*key)
+
+
+def changed_since_load() -> bool:
+    """True si la base ha cambiado desde la última vez que se leyó en esta sesión."""
+    seen = st.session_state.get(MTIME_KEY)
+    return seen is not None and mtime_ns(db_path()) != seen
+
+
 def load_or_stop(title: str) -> Data:
-    """Como ``load`` pero, si no hay datos, muestra cómo conseguirlos y para la página."""
+    """Como ``load`` pero, si no hay datos, lo explica y para la página."""
     from . import components as ui
 
     d = load()
     if d is not None and not d.tx.empty:
         return d
     ui.page_header(title)
-    if ui.empty_state("Aún no hay movimientos. Descárgalos con «python -m finanzas.sync» "
-                      "o activa los datos de ejemplo en Ajustes.", button="Ir a Ajustes", key="go_settings"):
-        st.switch_page("app_pages/ajustes.py")
+    if ui.empty_state("Aún no hay movimientos. Se descargarán en la próxima sincronización con "
+                      "Trade Republic, o puedes ver la app con datos de ejemplo.",
+                      button="Ver con datos de ejemplo", key="go_demo"):
+        ensure_demo()
+        st.session_state["use_demo"] = True
+        st.rerun()
     st.stop()
 
 
