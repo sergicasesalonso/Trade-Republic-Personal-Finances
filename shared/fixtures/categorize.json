@@ -1,0 +1,155 @@
+{
+  "$comment": "categorize(title, eventType, amount, userRules) == expected. Un patrón de usuario inválido se trata como texto literal.",
+  "cases": [
+    {
+      "title": "MERCADONA BARCELONA",
+      "eventType": "CARD_SUCCESSFUL_TRANSACTION",
+      "amount": -20,
+      "userRules": [],
+      "expected": "Supermercado"
+    },
+    {
+      "title": "Glovo",
+      "eventType": "CARD_SUCCESSFUL_TRANSACTION",
+      "amount": -15,
+      "userRules": [],
+      "expected": "Restaurantes y bares"
+    },
+    {
+      "title": "Uber",
+      "eventType": "CARD_SUCCESSFUL_TRANSACTION",
+      "amount": -10,
+      "userRules": [],
+      "expected": "Transporte"
+    },
+    {
+      "title": "Uber Eats",
+      "eventType": "CARD_SUCCESSFUL_TRANSACTION",
+      "amount": -10,
+      "userRules": [],
+      "expected": "Restaurantes y bares"
+    },
+    {
+      "title": "Alquiler piso",
+      "eventType": "OUTGOING_TRANSFER",
+      "amount": -700,
+      "userRules": [],
+      "expected": "Vivienda"
+    },
+    {
+      "title": "IKEA",
+      "eventType": "CARD_SUCCESSFUL_TRANSACTION",
+      "amount": -80,
+      "userRules": [],
+      "expected": "Hogar"
+    },
+    {
+      "title": "Movistar",
+      "eventType": "CARD_SUCCESSFUL_TRANSACTION",
+      "amount": -35,
+      "userRules": [],
+      "expected": "Facturas y suministros"
+    },
+    {
+      "title": "Lime",
+      "eventType": "CARD_SUCCESSFUL_TRANSACTION",
+      "amount": -3,
+      "userRules": [],
+      "expected": "Transporte"
+    },
+    {
+      "title": "Sublime Cafe",
+      "eventType": "CARD_SUCCESSFUL_TRANSACTION",
+      "amount": -3,
+      "userRules": [],
+      "expected": "Restaurantes y bares"
+    },
+    {
+      "title": "Juan",
+      "eventType": "OUTGOING_TRANSFER",
+      "amount": -30,
+      "userRules": [],
+      "expected": "Transferencias enviadas"
+    },
+    {
+      "title": "Empresa SL",
+      "eventType": "INCOMING_TRANSFER",
+      "amount": 2000,
+      "userRules": [],
+      "expected": "Nómina e ingresos"
+    },
+    {
+      "title": "MSCI World",
+      "eventType": "TRADING_SAVINGSPLAN_EXECUTED",
+      "amount": -100,
+      "userRules": [],
+      "expected": "Inversión"
+    },
+    {
+      "title": "Comercio raro",
+      "eventType": "CARD_SUCCESSFUL_TRANSACTION",
+      "amount": -5,
+      "userRules": [],
+      "expected": "Otros gastos"
+    },
+    {
+      "title": "Intereses",
+      "eventType": "INTEREST_PAYOUT",
+      "amount": 3.2,
+      "userRules": [],
+      "expected": "Intereses"
+    },
+    {
+      "title": "Cajero",
+      "eventType": "CARD_SUCCESSFUL_ATM_WITHDRAWAL",
+      "amount": -50,
+      "userRules": [],
+      "expected": "Efectivo"
+    },
+    {
+      "title": "Netflix.com",
+      "eventType": "CARD_TRANSACTION",
+      "amount": -12.99,
+      "userRules": [],
+      "expected": "Ocio y suscripciones"
+    },
+    {
+      "title": "Desconocido",
+      "eventType": "SOMETHING_NEW",
+      "amount": 7,
+      "userRules": [],
+      "expected": "Nómina e ingresos"
+    },
+    {
+      "title": "Desconocido",
+      "eventType": "SOMETHING_NEW",
+      "amount": -7,
+      "userRules": [],
+      "expected": "Otros gastos"
+    },
+    {
+      "title": "Mercadona",
+      "eventType": "CARD_SUCCESSFUL_TRANSACTION",
+      "amount": -5,
+      "userRules": [
+        {
+          "pattern": "mercadona",
+          "category": "Hogar"
+        }
+      ],
+      "expected": "Hogar"
+    },
+    {
+      "title": "A (b",
+      "eventType": "CARD_SUCCESSFUL_TRANSACTION",
+      "amount": -5,
+      "userRules": [
+        {
+          "pattern": "(b",
+          "category": "Compras"
+        }
+      ],
+      "expected": "Compras"
+    }
+  ]
+}

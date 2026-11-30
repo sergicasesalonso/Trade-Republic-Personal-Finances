@@ -1,0 +1,30 @@
+{
+  "$comment": "Mensajes 'D' del websocket de Trade Republic: se aplica el delta (separado por tabuladores: '=n' copia n caracteres, '-n' salta n, '+texto' inserta texto url-encoded con '+' como espacio) sobre la respuesta anterior.",
+  "cases": [
+    {
+      "previous": "{\"a\":1,\"b\":2}",
+      "delta": "=6\t+3\t=7",
+      "expected": "{\"a\":13,\"b\":2}"
+    },
+    {
+      "previous": "{\"x\":\"hola\"}",
+      "delta": "=6\t-4\t+adi%C3%B3s\t=2",
+      "expected": "{\"x\":\"adiós\"}"
+    },
+    {
+      "previous": "{\"v\":[1,2]}",
+      "delta": "=9\t+%2C3\t=2",
+      "expected": "{\"v\":[1,2,3]}"
+    },
+    {
+      "previous": "{}",
+      "delta": "-2\t+%7B%22k%22%3Atrue%7D",
+      "expected": "{\"k\":true}"
+    },
+    {
+      "previous": "{\"t\":\"\"}",
+      "delta": "=6\t+Hola+mundo\t=2",
+      "expected": "{\"t\":\"Hola mundo\"}"
+    }
+  ]
+}

@@ -1,0 +1,278 @@
+{
+  "$comment": "daily_plan(transactions, budgets, month, today). Las transacciones se categorizan con shared/categories.json; manualCategories fija la categoría por id. Los valores null significan 'sin objetivo'. Tolerancia 1e-6.",
+  "cases": [
+    {
+      "name": "ahorro",
+      "transactions": [
+        {
+          "id": "0",
+          "timestamp": "2024-06-01T12:00:00",
+          "date": "2024-06-01",
+          "title": "Empresa",
+          "subtitle": "",
+          "event_type": "INCOMING_TRANSFER",
+          "amount": 2000,
+          "currency": "EUR"
+        },
+        {
+          "id": "1",
+          "timestamp": "2024-06-05T12:00:00",
+          "date": "2024-06-05",
+          "title": "Mercadona",
+          "subtitle": "",
+          "event_type": "CARD_SUCCESSFUL_TRANSACTION",
+          "amount": -300,
+          "currency": "EUR"
+        },
+        {
+          "id": "2",
+          "timestamp": "2024-06-10T12:00:00",
+          "date": "2024-06-10",
+          "title": "Glovo",
+          "subtitle": "",
+          "event_type": "CARD_SUCCESSFUL_TRANSACTION",
+          "amount": -50,
+          "currency": "EUR"
+        },
+        {
+          "id": "3",
+          "timestamp": "2024-06-10T12:00:00",
+          "date": "2024-06-10",
+          "title": "Traspaso",
+          "subtitle": "",
+          "event_type": "OUTGOING_TRANSFER",
+          "amount": -500,
+          "currency": "EUR"
+        }
+      ],
+      "manualCategories": {
+        "3": "Movimientos internos"
+      },
+      "budgets": {
+        "__AHORRO__": 1000
+      },
+      "month": "2024-06",
+      "today": "2024-06-10",
+      "expected": {
+        "budget": 1000.0,
+        "spent": 350.0,
+        "fixed_paid": -0.0,
+        "fixed_expected": -0.0,
+        "variable_budget": 1000.0,
+        "variable_spent": 350.0,
+        "spent_today": 50.0,
+        "days_total": 30,
+        "days_left": 21,
+        "remaining": 650.0,
+        "per_day": 33.333333333333336,
+        "today_left": -16.666666666666664,
+        "pace": 333.3333333333333,
+        "categories": []
+      }
+    },
+    {
+      "name": "fijos_reservados",
+      "transactions": [
+        {
+          "id": "0",
+          "timestamp": "2024-05-01T12:00:00",
+          "date": "2024-05-01",
+          "title": "Alquiler piso",
+          "subtitle": "",
+          "event_type": "OUTGOING_TRANSFER",
+          "amount": -700,
+          "currency": "EUR"
+        },
+        {
+          "id": "1",
+          "timestamp": "2024-06-01T12:00:00",
+          "date": "2024-06-01",
+          "title": "Empresa",
+          "subtitle": "",
+          "event_type": "INCOMING_TRANSFER",
+          "amount": 2000,
+          "currency": "EUR"
+        },
+        {
+          "id": "2",
+          "timestamp": "2024-06-05T12:00:00",
+          "date": "2024-06-05",
+          "title": "Mercadona",
+          "subtitle": "",
+          "event_type": "CARD_SUCCESSFUL_TRANSACTION",
+          "amount": -100,
+          "currency": "EUR"
+        }
+      ],
+      "manualCategories": {},
+      "budgets": {
+        "__TOTAL__": 1300
+      },
+      "month": "2024-06",
+      "today": "2024-06-11",
+      "expected": {
+        "budget": 1300.0,
+        "spent": 100.0,
+        "fixed_paid": -0.0,
+        "fixed_expected": 700.0,
+        "variable_budget": 600.0,
+        "variable_spent": 100.0,
+        "spent_today": -0.0,
+        "days_total": 30,
+        "days_left": 20,
+        "remaining": 500.0,
+        "per_day": 25.0,
+        "today_left": 25.0,
+        "pace": 220.0,
+        "categories": []
+      }
+    },
+    {
+      "name": "limites_categoria",
+      "transactions": [
+        {
+          "id": "0",
+          "timestamp": "2024-06-02T12:00:00",
+          "date": "2024-06-02",
+          "title": "Mercadona",
+          "subtitle": "",
+          "event_type": "CARD_SUCCESSFUL_TRANSACTION",
+          "amount": -120,
+          "currency": "EUR"
+        },
+        {
+          "id": "1",
+          "timestamp": "2024-06-03T12:00:00",
+          "date": "2024-06-03",
+          "title": "Glovo",
+          "subtitle": "",
+          "event_type": "CARD_SUCCESSFUL_TRANSACTION",
+          "amount": -40,
+          "currency": "EUR"
+        },
+        {
+          "id": "2",
+          "timestamp": "2024-06-15T12:00:00",
+          "date": "2024-06-15",
+          "title": "Renfe",
+          "subtitle": "",
+          "event_type": "CARD_SUCCESSFUL_TRANSACTION",
+          "amount": -20,
+          "currency": "EUR"
+        }
+      ],
+      "manualCategories": {},
+      "budgets": {
+        "Supermercado": 300,
+        "Restaurantes y bares": 100
+      },
+      "month": "2024-06",
+      "today": "2024-06-15",
+      "expected": {
+        "budget": 400.0,
+        "spent": 180.0,
+        "fixed_paid": -0.0,
+        "fixed_expected": -0.0,
+        "variable_budget": 400.0,
+        "variable_spent": 180.0,
+        "spent_today": 20.0,
+        "days_total": 30,
+        "days_left": 16,
+        "remaining": 220.0,
+        "per_day": 15.0,
+        "today_left": -5.0,
+        "pace": 200.0,
+        "categories": [
+          {
+            "categoria": "Restaurantes y bares",
+            "limite": 100.0,
+            "gastado": 40.0,
+            "restante": 60.0,
+            "uso": 0.4,
+            "por_dia": 3.75
+          },
+          {
+            "categoria": "Supermercado",
+            "limite": 300.0,
+            "gastado": 120.0,
+            "restante": 180.0,
+            "uso": 0.4,
+            "por_dia": 11.25
+          }
+        ]
+      }
+    },
+    {
+      "name": "sin_objetivo",
+      "transactions": [
+        {
+          "id": "0",
+          "timestamp": "2024-06-02T12:00:00",
+          "date": "2024-06-02",
+          "title": "Mercadona",
+          "subtitle": "",
+          "event_type": "CARD_SUCCESSFUL_TRANSACTION",
+          "amount": -10,
+          "currency": "EUR"
+        }
+      ],
+      "manualCategories": {},
+      "budgets": {},
+      "month": "2024-06",
+      "today": "2024-06-02",
+      "expected": {
+        "budget": null,
+        "spent": 10.0,
+        "fixed_paid": -0.0,
+        "fixed_expected": -0.0,
+        "variable_budget": null,
+        "variable_spent": 10.0,
+        "spent_today": 10.0,
+        "days_total": 30,
+        "days_left": 29,
+        "remaining": null,
+        "per_day": null,
+        "today_left": null,
+        "pace": null,
+        "categories": []
+      }
+    },
+    {
+      "name": "mes_pasado",
+      "transactions": [
+        {
+          "id": "0",
+          "timestamp": "2024-05-02T12:00:00",
+          "date": "2024-05-02",
+          "title": "Mercadona",
+          "subtitle": "",
+          "event_type": "CARD_SUCCESSFUL_TRANSACTION",
+          "amount": -10,
+          "currency": "EUR"
+        }
+      ],
+      "manualCategories": {},
+      "budgets": {
+        "__TOTAL__": 500
+      },
+      "month": "2024-05",
+      "today": "2024-06-02",
+      "expected": {
+        "budget": 500.0,
+        "spent": 10.0,
+        "fixed_paid": -0.0,
+        "fixed_expected": -0.0,
+        "variable_budget": 500.0,
+        "variable_spent": 10.0,
+        "spent_today": 0.0,
+        "days_total": 31,
+        "days_left": 0,
+        "remaining": 490.0,
+        "per_day": null,
+        "today_left": null,
+        "pace": 500.0,
+        "categories": []
+      }
+    }
+  ]
+}

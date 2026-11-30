@@ -1,0 +1,130 @@
+{
+  "$comment": "event_to_row(event) == expected (sin el campo timestamp, que depende de la zona horaria). Las horas son a mediodía UTC para que la fecha no cambie en husos europeos. null = el evento se descarta.",
+  "cases": [
+    {
+      "event": {
+        "id": "e1",
+        "timestamp": "2024-05-03T12:21:44.123+0000",
+        "title": "Mercadona",
+        "subtitle": null,
+        "eventType": "card_successful_transaction",
+        "amount": {
+          "value": -12.5,
+          "currency": "EUR"
+        }
+      },
+      "expected": {
+        "id": "e1",
+        "date": "2024-05-03",
+        "title": "Mercadona",
+        "subtitle": "",
+        "event_type": "CARD_SUCCESSFUL_TRANSACTION",
+        "amount": -12.5,
+        "currency": "EUR"
+      }
+    },
+    {
+      "event": {
+        "id": "e2",
+        "timestamp": "2024-05-03T12:21:44.123+0000",
+        "title": "Mercadona",
+        "subtitle": null,
+        "eventType": "CARD_FAILED_TRANSACTION",
+        "amount": {
+          "value": -12.5,
+          "currency": "EUR"
+        }
+      },
+      "expected": null
+    },
+    {
+      "event": {
+        "id": "e3",
+        "timestamp": "2024-05-03T12:21:44.123+0000",
+        "title": "Mercadona",
+        "subtitle": null,
+        "eventType": "card_successful_transaction",
+        "amount": {
+          "value": -12.5,
+          "currency": "EUR"
+        },
+        "status": "CANCELED"
+      },
+      "expected": null
+    },
+    {
+      "event": {
+        "id": "e4",
+        "timestamp": "2024-05-03T12:21:44.123+0000",
+        "title": "Mercadona",
+        "subtitle": null,
+        "eventType": "card_successful_transaction",
+        "amount": null
+      },
+      "expected": null
+    },
+    {
+      "event": {
+        "id": "e5",
+        "timestamp": "2024-05-03T12:21:44.123+0000",
+        "title": "Mercadona",
+        "subtitle": null,
+        "eventType": "card_successful_transaction",
+        "amount": {
+          "value": 0,
+          "currency": "EUR"
+        }
+      },
+      "expected": null
+    },
+    {
+      "event": {
+        "id": "e6",
+        "timestamp": "2024-05-04T12:00:00Z",
+        "title": null,
+        "subtitle": "Pago",
+        "eventType": "INCOMING_TRANSFER",
+        "amount": {
+          "value": 2000
+        }
+      },
+      "expected": {
+        "id": "e6",
+        "date": "2024-05-04",
+        "title": "",
+        "subtitle": "Pago",
+        "event_type": "INCOMING_TRANSFER",
+        "amount": 2000.0,
+        "currency": "EUR"
+      }
+    },
+    {
+      "event": {
+        "id": "e7",
+        "timestamp": "no-es-fecha",
+        "title": "Mercadona",
+        "subtitle": null,
+        "eventType": "card_successful_transaction",
+        "amount": {
+          "value": -12.5,
+          "currency": "EUR"
+        }
+      },
+      "expected": null
+    },
+    {
+      "event": {
+        "id": "e8",
+        "timestamp": "2024-05-05T12:00:00.000+02:00",
+        "title": "Mercadona",
+        "subtitle": null,
+        "eventType": "CARD_VERIFICATION",
+        "amount": {
+          "value": -12.5,
+          "currency": "EUR"
+        }
+      },
+      "expected": null
+    }
+  ]
+}
