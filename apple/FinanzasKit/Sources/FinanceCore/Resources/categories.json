@@ -81,6 +81,12 @@
       "baseline": false
     },
     {
+      "name": "Bizum enviados",
+      "kind": "gasto",
+      "fixed": false,
+      "baseline": false
+    },
+    {
       "name": "Comisiones e impuestos",
       "kind": "gasto",
       "fixed": false,
@@ -137,27 +143,27 @@
   ],
   "merchantRules": [
     {
-      "pattern": "mercadona|lidl|carrefour|\\bdia\\b|aldi|consum|bon ?preu|condis|caprabo|eroski|alcampo|ahorramas|hipercor|supercor|\\bspar\\b|froiz|gadis|masymas|bonarea|ametller|rewe|edeka|supermerca|alimentaci",
+      "pattern": "mercadona|lidl|carrefour|\\bdia\\b|aldi|consum|bon ?preu|condis|caprabo|eroski|alcampo|ahorramas|hipercor|supercor|\\bspar\\b|froiz|gadis|masymas|bonarea|ametller|rewe|edeka|supermerca|alimentaci|bon ?[aà]rea|supermarket|\\bsuper\\b|grocery|\\bmarket\\b|\\bmart\\b|queviures|fruter|frutas|verduras|delikatess|carnicer|xarcuter|panader|forn de pa|coaliment|veritas|hiperdino|covir[aá]n|costco|makro|\\bcoop\\b|\\bica\\b|willys|hemk[oö]p|konzum|jumbo|albert heijn|auchan|leclerc|intermarch|monoprix|franprix|kaufland|\\bnetto\\b|\\bpenny\\b|esselunga|conad|tesco|sainsbury|waitrose|systembolaget|pressbyr[aå]n|7-eleven|seven eleven|turr[oó]n|botifarr|\\bgodis\\b|\\blivs\\b|livsmedel|cheese|^tempo\\b|\\bxarcuteria|pastisser|pasteler|bodega|vinoteca|celler",
       "category": "Supermercado"
     },
     {
-      "pattern": "glovo|just ?eat|uber ?eats|deliveroo|mcdonald|burger king|telepizza|domino|kfc|starbucks|restaur|\\bbar\\b|cafe|cafeter|taberna|pizzer|sushi|tapas|cervecer|foodora|five guys|100 montaditos|vips|goiko|tgb|tim hortons",
+      "pattern": "glovo|just ?eat|uber ?eats|deliveroo|mcdonald|burger king|telepizza|domino|kfc|starbucks|restaur|\\bbar\\b|cafe|cafeter|taberna|pizzer|sushi|tapas|cervecer|foodora|five guys|100 montaditos|vips|goiko|tgb|tim hortons|kebab|d[oö]ner|donner|\\btacos?\\b|pizz|\\bpub\\b|public house|gelat|helad|bakery|coffee|caff[eè]|espresso|\\bgrill|\\bbbq\\b|barbacoa|\\bwok\\b|street food|obrador|\\bthai\\b|\\bindia\\b|indian|mes[oó]n|gatuk[oö]k|vending|take ?away|\\bsnack|bocadill|brasser|bistro|trattoria|osteria|ramen|\\bpoke\\b|burger|\\bdeli\\b|pintxo|churrer|xurrer|horchat|orxat|creper|llaollao|oakberry|wok to walk|hmshost|\\bmcd|pans ?& ?company|rodilla|subway|tagliatella|lizarran|foster'?s hollywood|ginos|popeyes|taco bell|dunkin|krispy|paul\\b|eat ?\\(?pret|pret a manger|leon\\b|wagamama|nando'?s|\\beat\\b|gourmet|\\bchef\\b|\\btake ?a(?:way)?\\b|cantina|taquer|\\bfood\\b|kitchen|\\bcocina\\b|tasca|chiringuito|\\bsushi",
       "category": "Restaurantes y bares"
     },
     {
-      "pattern": "renfe|\\btmb\\b|metro|\\bemt\\b|fgc|rodalies|bicing|uber(?! ?eats)|cabify|bolt|free ?now|taxi|repsol|cepsa|\\bbp\\b|shell|galp|petrol|gasolin|parking|aparcamiento|autopista|peaje|alsa|blablacar|cooltra|\\blime\\b|\\btier\\b|ouigo|iryo",
+      "pattern": "renfe|\\btmb\\b|metro|\\bemt\\b|fgc|rodalies|bicing|uber(?! ?eats)|cabify|bolt|free ?now|taxi|repsol|cepsa|\\bbp\\b|shell|galp|petrol|gasolin|parking|aparcamiento|autopista|peaje|alsa|blablacar|cooltra|\\blime\\b|\\btier\\b|ouigo|iryo|ryde|\\bvoi\\b|nextbike|styr ?(?:&|och)? ?st[aä]e?ll|v[aä]sttrafik|flygbussarna|sk[aå]netrafiken|\\besso\\b|circle ?k\\b|\\btinq\\b|moeve|avanza|monbus|flixbus|\\bdott\\b|yego|acciona|\\bzity\\b|share ?now|getaround|\\bbus(?:es)?\\b|\\btram\\b|tranv[ií]a|\\baparc|ferr(?:y|ies|is)\\b|easypark|telpark|empark|\\bsaba\\b|sncf|trenitalia|deutsche bahn|db vertrieb|\\bsbb\\b|\\bavia\\b|\\bq8\\b|\\baral\\b|\\bplenoil\\b|ballenoil|petronor|\\bbonarea agil",
       "category": "Transporte"
     },
     {
-      "pattern": "ryanair|vueling|iberia|easyjet|air ?europa|booking|airbnb|hotel|hostel|expedia|aena|lufthansa|wizz|edreams|trainline",
+      "pattern": "ryanair|vueling|iberia|easyjet|air ?europa|booking|airbnb|hotel|hostel|expedia|aena|lufthansa|wizz|edreams|trainline|norwegian|flynas|transavia|volotea|binter|tap portugal|\\bklm\\b|air ?france|british airways|finnair|turkish airlines|emirates|qatar airways|jet2|aegean|croatia airlines|eurowings|\\bresort|holafly|airalo|hostal|marriott|hilton|meli[aá] hotels|\\bibis\\b|accor|kiwi\\.com|omio|lastminute|logitravel|destinia|atrapalo|agoda|hostelworld|vrbo",
       "category": "Viajes"
     },
     {
-      "pattern": "netflix|spotify|hbo|\\bmax\\b|disney|prime video|apple\\.com|itunes|google|youtube|steam|playstation|xbox|nintendo|twitch|cine|yelmo|cinesa|ticketmaster|entradas|dazn|filmin|audible|chatgpt|openai|anthropic|claude",
+      "pattern": "netflix|spotify|hbo|\\bmax\\b|disney|prime video|apple\\.com|itunes|google|youtube|steam|playstation|xbox|nintendo|twitch|cine|yelmo|cinesa|ticketmaster|entradas|dazn|filmin|audible|chatgpt|openai|anthropic|claude|crunchyroll|supercell|winamax|bet365|codere|sportium|bwin|pokerstars|luckia|loter[ií]a|apuestas|casino|bowling|karting|discot|\\bdisco\\b|liseberg|tibidabo|portaventura|museu|museo|museum|teatre|teatro|concert|fourvenues|eventix|tickster|eventbrite|xceed|kinepolis|ocine|odeon|filmstaden|paramount|skyshowtime|tidal|deezer|kindle|patreon|epic games|riot games|blizzard|ubisoft|humble bundle",
       "category": "Ocio y suscripciones"
     },
     {
-      "pattern": "farmac|pharma|clinic|hospital|dentist|optica|fisio|gym|gimnas|\\bdir\\b|basic ?fit|mcfit|altafit|anytime fitness|decathlon|sanitas|adeslas|asisa|dkv",
+      "pattern": "farmac|pharma|clinic|hospital|dentist|optica|fisio|gym|gimnas|\\bdir\\b|basic ?fit|mcfit|altafit|anytime fitness|decathlon|sanitas|adeslas|asisa|dkv|apotek|apotheke|barber|peluquer|perruquer|est[eè]tica|\\bspa\\b|fisioter|psicolog|podolog|veterinar|\\bstadium\\b|intersport|sprinter|jd sports|holmes place|vivagym|go fit|synergym|crossfit|\\byoga|pilates|p[aá]del",
       "category": "Salud y deporte"
     },
     {
@@ -165,24 +171,30 @@
       "category": "Vivienda"
     },
     {
-      "pattern": "endesa|iberdrola|naturgy|holaluz|totalenergies|som energia|movistar|vodafone|orange|\\bdigi\\b|pepephone|simyo|lowi|\\bo2\\b|jazztel|masmovil|finetwork|agua|aigues|canal de isabel|seguro|mapfre|mutua|allianz|\\baxa\\b|linea directa",
+      "pattern": "endesa|iberdrola|naturgy|holaluz|totalenergies|som energia|movistar|vodafone|orange|\\bdigi\\b|pepephone|simyo|lowi|\\bo2\\b|jazztel|masmovil|finetwork|agua|aigues|canal de isabel|seguro|mapfre|mutua|allianz|\\baxa\\b|linea directa|yoigo|lycamobile|telia|tele2|telenor|euskaltel|parlem|adamo|avatel|generali|zurich seguros|ocaso|santalucia|pelayo|catalana occidente",
       "category": "Facturas y suministros"
     },
     {
-      "pattern": "ikea|leroy merlin|bricomart|bauhaus|maisons du monde|zara home|jysk|ferreter",
+      "pattern": "ikea|leroy merlin|bricomart|bauhaus|maisons du monde|zara home|jysk|ferreter|clas ohlson|flying tiger|conforama|\\bjula\\b|biltema|drogueri|dm-?drogerie|rossmann|\\bbrico",
       "category": "Hogar"
     },
     {
-      "pattern": "amazon|amzn|zara|pull ?& ?bear|bershka|stradivarius|mango|h&m|primark|uniqlo|el corte ingl|fnac|mediamarkt|media markt|pccomponentes|aliexpress|shein|temu|ebay|wallapop|vinted|nike|adidas|apple store|sephora|druni|primor|massimo dutti",
+      "pattern": "amazon|amzn|zara|pull ?& ?bear|bershka|stradivarius|mango|h&m|primark|uniqlo|el corte ingl|fnac|mediamarkt|media markt|pccomponentes|aliexpress|shein|temu|ebay|wallapop|vinted|nike|adidas|apple store|sephora|druni|primor|massimo dutti|\\bapple\\b|adolfo dom[ií]nguez|\\bhumana\\b|wh ?smith|aelia|avolta|dufry|duty ?free|\\bnatura\\b|bookshop|llibreri|librer[ií]a|re-?read|casa del libro|tabac|estanc|florister|floreria|\\bflors\\b|kiosk|quiosc|mail ?boxes|correos|lefties|kiabi|desigual|pandora|parfois|cortefiel|springfield|women'?secret|oysho|\\bkiko\\b|\\blush\\b|miniso|xiaomi|samsung|worten|elgiganten|currys|decimas|foot ?locker|snipes|jack ?& ?jones|\\bcos\\b",
       "category": "Compras"
+    },
+    {
+      "pattern": "ajuntament|ayuntamiento|polic[ií]a|guardia civil|\\bdgt\\b|agencia tributaria|hacienda|generalitat|seguridad social|\\btasas?\\b|notar[ií]a",
+      "category": "Comisiones e impuestos"
     }
   ],
   "eventTypes": {
     "CARD_SUCCESSFUL_ATM_WITHDRAWAL": "Efectivo",
+    "CARD_ATM_WITHDRAWAL": "Efectivo",
     "CARD_REFUND": "Reembolsos",
     "CARD_TR_REFUND": "Reembolsos",
     "CARD_SUCCESSFUL_OCT": "Reembolsos",
     "CARD_ORDER_BILLED": "Comisiones e impuestos",
+    "CARD_AFT": "Transferencias enviadas",
     "INTEREST_PAYOUT": "Intereses",
     "INTEREST_PAYOUT_CREATED": "Intereses",
     "CREDIT": "Dividendos",
@@ -220,7 +232,11 @@
     "OUTGOING_TRANSFER_DELEGATION": "Transferencias enviadas",
     "BANK_TRANSACTION_OUTGOING": "Transferencias enviadas",
     "PAYMENT_OUTBOUND": "Transferencias enviadas",
-    "JUNIOR_P2P_TRANSFER": "Transferencias enviadas"
+    "JUNIOR_P2P_TRANSFER": "Transferencias enviadas",
+    "PAYMENT_BIZUM_C2C_INCOMING": "Reembolsos",
+    "PAYMENT_BIZUM_C2C_OUTGOING": "Bizum enviados",
+    "PAYMENT_BIZUM_C2ER_INCOMING": "Compras",
+    "PAYMENT_BIZUM_R2P_INCOMING": "Bizum enviados"
   },
   "textFirstEventTypes": [
     "BANK_TRANSACTION_OUTGOING",
@@ -228,11 +244,92 @@
     "CARD_TRANSACTION",
     "OUTGOING_TRANSFER",
     "OUTGOING_TRANSFER_DELEGATION",
+    "PAYMENT_BIZUM_C2ER_INCOMING",
     "PAYMENT_OUTBOUND"
   ],
+  "iconHints": {
+    "$comment": "Pista de categoría que Trade Republic pone en el icono de los comercios sin logo propio (p. ej. 'logos/merchant-fallback-groceries/v2'). Se extrae con 'pattern' (grupo 1, sin distinguir mayúsculas) y se traduce con 'categories'. Solo se usa si ni las reglas ni el tipo de evento dan una categoría, justo antes del valor por defecto.",
+    "pattern": "(?:merchant-fallback|sector)-([a-z]+)",
+    "categories": {
+      "groceries": "Supermercado",
+      "restaurants": "Restaurantes y bares",
+      "transport": "Transporte",
+      "travel": "Viajes",
+      "shopping": "Compras",
+      "entertainment": "Ocio y suscripciones",
+      "health": "Salud y deporte",
+      "housing": "Hogar"
+    }
+  },
   "fallback": {
     "positive": "Nómina e ingresos",
     "negative": "Otros gastos"
+  },
+  "merchantNormalization": {
+    "$comment": "Nombre de comercio normalizado (columna merchant). Se aplican los pasos en orden: cada 'pattern' es una regex sin distinguir mayúsculas y cada coincidencia se sustituye por 'replacement' (texto literal, sin referencias a grupos). Si el resultado no tiene ninguna minúscula, se pasa a minúsculas y se pone en mayúscula el primer carácter de cada palabra (el inicio del texto o lo que sigue a un espacio). Si queda vacío, se devuelve el título original sin espacios sobrantes.",
+    "steps": [
+      {
+        "pattern": "\\s+",
+        "replacement": " "
+      },
+      {
+        "pattern": "^ | $",
+        "replacement": ""
+      },
+      {
+        "pattern": "^(?:sumup|zettle|izettle|sq|square|loomisp|paypal|pp|tst|ccv|mollie|stripe|nayax|viva ?wallet)\\s*[_*]+\\s*",
+        "replacement": ""
+      },
+      {
+        "pattern": "^[^*]*\\*+\\s*(?=\\S+\\s+\\S)",
+        "replacement": ""
+      },
+      {
+        "pattern": "\\s*\\*.*$",
+        "replacement": ""
+      },
+      {
+        "pattern": "^www\\.",
+        "replacement": ""
+      },
+      {
+        "pattern": "\\.(?:com|es|de|fr|it|nl|eu|net|org|se|io|co\\.uk)\\b.*$",
+        "replacement": ""
+      },
+      {
+        "pattern": "\\s+#?\\d[\\d./-]*$",
+        "replacement": ""
+      },
+      {
+        "pattern": "[\\s,.]+(?:s\\.?\\s?l\\.?\\s?u|s\\.?\\s?l|s\\.?\\s?a\\.?\\s?u|s\\.?\\s?a|s\\.?\\s?c\\.?\\s?p|s\\.?\\s?r\\.?\\s?l\\.?\\s?s|s\\.?\\s?r\\.?\\s?l|gmbh|ag|ab|hb|b\\.?\\s?v|n\\.?\\s?v|ltd|limited|inc|llc|plc|sas|sarl|oy|as|aps)\\.?$",
+        "replacement": ""
+      },
+      {
+        "pattern": "(?:[\\s,-]+(?:barcelona|bcn|madrid|valencia|sevilla|zaragoza|malaga|málaga|bilbao|palma|alicante|murcia|granada|girona|tarragona|lleida|badalona|hospitalet|sabadell|terrassa|poble ?nou|gotic|gòtic|goteborg|göteborg|gothenburg|stockholm|malmo|malmö|copenhagen|kobenhavn|oslo|helsinki|zagreb|london|paris|berlin|munchen|münchen|munich|lisboa|lisbon|porto|amsterdam|roma|rome|milano|milan|es|esp|espana|españa|spain|se|swe|sweden|sverige|deu|nl|fr|pt|gb|uk|ie|hr|mt))+$",
+        "replacement": ""
+      },
+      {
+        "pattern": "\\s+(?:de|del|da|di|du)$",
+        "replacement": ""
+      },
+      {
+        "pattern": "\\s+#?\\d[\\d./-]*$",
+        "replacement": ""
+      },
+      {
+        "pattern": "[\\s,.]+(?:s\\.?\\s?l\\.?\\s?u|s\\.?\\s?l|s\\.?\\s?a\\.?\\s?u|s\\.?\\s?a|s\\.?\\s?c\\.?\\s?p|s\\.?\\s?r\\.?\\s?l\\.?\\s?s|s\\.?\\s?r\\.?\\s?l|gmbh|ag|ab|hb|b\\.?\\s?v|n\\.?\\s?v|ltd|limited|inc|llc|plc|sas|sarl|oy|as|aps)\\.?$",
+        "replacement": ""
+      },
+      {
+        "pattern": "[\\s,.\\-_/]+$",
+        "replacement": ""
+      },
+      {
+        "pattern": "^[\\s,.\\-_/]+",
+        "replacement": ""
+      }
+    ],
+    "titleCaseIfNoLowercase": true
   },
   "import": {
     "skipEventTypes": [
