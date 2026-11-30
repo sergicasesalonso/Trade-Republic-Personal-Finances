@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+SHARED_DIR = ROOT / "shared"
 DATA_DIR = Path(os.environ.get("FINANZAS_DATA_DIR", ROOT / "data"))
 RAW_DIR = DATA_DIR / "raw"
 DB_PATH = DATA_DIR / "finanzas.db"

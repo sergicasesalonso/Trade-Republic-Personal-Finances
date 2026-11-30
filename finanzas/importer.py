@@ -6,14 +6,11 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-# Eventos que no son movimientos de dinero reales.
-SKIP_EVENT_TYPES = {
-    "CARD_FAILED_TRANSACTION",
-    "CARD_VERIFICATION",
-    "CARD_SUCCESSFUL_VERIFICATION",
-    "CARD_FAILED_VERIFICATION",
-}
-SKIP_STATUSES = {"CANCELED", "CANCELLED", "FAILED", "REJECTED"}
+from .categories import spec
+
+# Eventos que no son movimientos de dinero reales (definidos en shared/categories.json).
+SKIP_EVENT_TYPES: set[str] = set(spec()["import"]["skipEventTypes"])
+SKIP_STATUSES: set[str] = set(spec()["import"]["skipStatuses"])
 
 
 def parse_timestamp(ts: str) -> datetime:
