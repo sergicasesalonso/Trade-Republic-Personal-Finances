@@ -1,0 +1,251 @@
+{
+  "$comment": "Fuente única de categorías y reglas de clasificación. La usan la app de escritorio (Python) y la app nativa (Swift). Las regex se evalúan sin distinguir mayúsculas.",
+  "version": 1,
+  "kinds": [
+    "gasto",
+    "ingreso",
+    "inversion",
+    "excluido"
+  ],
+  "categories": [
+    {
+      "name": "Supermercado",
+      "kind": "gasto",
+      "fixed": false,
+      "baseline": false
+    },
+    {
+      "name": "Restaurantes y bares",
+      "kind": "gasto",
+      "fixed": false,
+      "baseline": false
+    },
+    {
+      "name": "Transporte",
+      "kind": "gasto",
+      "fixed": false,
+      "baseline": false
+    },
+    {
+      "name": "Compras",
+      "kind": "gasto",
+      "fixed": false,
+      "baseline": false
+    },
+    {
+      "name": "Ocio y suscripciones",
+      "kind": "gasto",
+      "fixed": false,
+      "baseline": false
+    },
+    {
+      "name": "Salud y deporte",
+      "kind": "gasto",
+      "fixed": false,
+      "baseline": false
+    },
+    {
+      "name": "Vivienda",
+      "kind": "gasto",
+      "fixed": true,
+      "baseline": false
+    },
+    {
+      "name": "Facturas y suministros",
+      "kind": "gasto",
+      "fixed": true,
+      "baseline": false
+    },
+    {
+      "name": "Hogar",
+      "kind": "gasto",
+      "fixed": false,
+      "baseline": false
+    },
+    {
+      "name": "Viajes",
+      "kind": "gasto",
+      "fixed": false,
+      "baseline": false
+    },
+    {
+      "name": "Efectivo",
+      "kind": "gasto",
+      "fixed": false,
+      "baseline": false
+    },
+    {
+      "name": "Transferencias enviadas",
+      "kind": "gasto",
+      "fixed": false,
+      "baseline": false
+    },
+    {
+      "name": "Comisiones e impuestos",
+      "kind": "gasto",
+      "fixed": false,
+      "baseline": false
+    },
+    {
+      "name": "Otros gastos",
+      "kind": "gasto",
+      "fixed": false,
+      "baseline": false
+    },
+    {
+      "name": "Nómina e ingresos",
+      "kind": "ingreso",
+      "fixed": false,
+      "baseline": true
+    },
+    {
+      "name": "Intereses",
+      "kind": "ingreso",
+      "fixed": false,
+      "baseline": true
+    },
+    {
+      "name": "Dividendos",
+      "kind": "ingreso",
+      "fixed": false,
+      "baseline": false
+    },
+    {
+      "name": "Reembolsos",
+      "kind": "ingreso",
+      "fixed": false,
+      "baseline": false
+    },
+    {
+      "name": "Saveback",
+      "kind": "ingreso",
+      "fixed": false,
+      "baseline": false
+    },
+    {
+      "name": "Inversión",
+      "kind": "inversion",
+      "fixed": false,
+      "baseline": false
+    },
+    {
+      "name": "Movimientos internos",
+      "kind": "excluido",
+      "fixed": false,
+      "baseline": false
+    }
+  ],
+  "merchantRules": [
+    {
+      "pattern": "mercadona|lidl|carrefour|\\bdia\\b|aldi|consum|bon ?preu|condis|caprabo|eroski|alcampo|ahorramas|hipercor|supercor|\\bspar\\b|froiz|gadis|masymas|bonarea|ametller|rewe|edeka|supermerca|alimentaci",
+      "category": "Supermercado"
+    },
+    {
+      "pattern": "glovo|just ?eat|uber ?eats|deliveroo|mcdonald|burger king|telepizza|domino|kfc|starbucks|restaur|\\bbar\\b|cafe|cafeter|taberna|pizzer|sushi|tapas|cervecer|foodora|five guys|100 montaditos|vips|goiko|tgb|tim hortons",
+      "category": "Restaurantes y bares"
+    },
+    {
+      "pattern": "renfe|\\btmb\\b|metro|\\bemt\\b|fgc|rodalies|bicing|uber(?! ?eats)|cabify|bolt|free ?now|taxi|repsol|cepsa|\\bbp\\b|shell|galp|petrol|gasolin|parking|aparcamiento|autopista|peaje|alsa|blablacar|cooltra|\\blime\\b|\\btier\\b|ouigo|iryo",
+      "category": "Transporte"
+    },
+    {
+      "pattern": "ryanair|vueling|iberia|easyjet|air ?europa|booking|airbnb|hotel|hostel|expedia|aena|lufthansa|wizz|edreams|trainline",
+      "category": "Viajes"
+    },
+    {
+      "pattern": "netflix|spotify|hbo|\\bmax\\b|disney|prime video|apple\\.com|itunes|google|youtube|steam|playstation|xbox|nintendo|twitch|cine|yelmo|cinesa|ticketmaster|entradas|dazn|filmin|audible|chatgpt|openai|anthropic|claude",
+      "category": "Ocio y suscripciones"
+    },
+    {
+      "pattern": "farmac|pharma|clinic|hospital|dentist|optica|fisio|gym|gimnas|\\bdir\\b|basic ?fit|mcfit|altafit|anytime fitness|decathlon|sanitas|adeslas|asisa|dkv",
+      "category": "Salud y deporte"
+    },
+    {
+      "pattern": "alquiler|lloguer|hipoteca|comunidad|\\brent\\b|miete",
+      "category": "Vivienda"
+    },
+    {
+      "pattern": "endesa|iberdrola|naturgy|holaluz|totalenergies|som energia|movistar|vodafone|orange|\\bdigi\\b|pepephone|simyo|lowi|\\bo2\\b|jazztel|masmovil|finetwork|agua|aigues|canal de isabel|seguro|mapfre|mutua|allianz|\\baxa\\b|linea directa",
+      "category": "Facturas y suministros"
+    },
+    {
+      "pattern": "ikea|leroy merlin|bricomart|bauhaus|maisons du monde|zara home|jysk|ferreter",
+      "category": "Hogar"
+    },
+    {
+      "pattern": "amazon|amzn|zara|pull ?& ?bear|bershka|stradivarius|mango|h&m|primark|uniqlo|el corte ingl|fnac|mediamarkt|media markt|pccomponentes|aliexpress|shein|temu|ebay|wallapop|vinted|nike|adidas|apple store|sephora|druni|primor|massimo dutti",
+      "category": "Compras"
+    }
+  ],
+  "eventTypes": {
+    "CARD_SUCCESSFUL_ATM_WITHDRAWAL": "Efectivo",
+    "CARD_REFUND": "Reembolsos",
+    "CARD_TR_REFUND": "Reembolsos",
+    "CARD_SUCCESSFUL_OCT": "Reembolsos",
+    "CARD_ORDER_BILLED": "Comisiones e impuestos",
+    "INTEREST_PAYOUT": "Intereses",
+    "INTEREST_PAYOUT_CREATED": "Intereses",
+    "CREDIT": "Dividendos",
+    "SSP_CORPORATE_ACTION_CASH": "Dividendos",
+    "TAX_REFUND": "Comisiones e impuestos",
+    "TAX_CORRECTION": "Comisiones e impuestos",
+    "SSP_TAX_CORRECTION": "Comisiones e impuestos",
+    "PRE_DETERMINED_TAX_BASE_EARNING": "Comisiones e impuestos",
+    "ACQUISITION_TRADE_PERK": "Saveback",
+    "BENEFITS_SAVEBACK_EXECUTION": "Inversión",
+    "SAVEBACK_AGGREGATE": "Inversión",
+    "BENEFITS_SPARE_CHANGE_EXECUTION": "Inversión",
+    "SPARE_CHANGE_AGGREGATE": "Inversión",
+    "ORDER_EXECUTED": "Inversión",
+    "TRADE_INVOICE": "Inversión",
+    "TRADE_CORRECTED": "Inversión",
+    "SAVINGS_PLAN_EXECUTED": "Inversión",
+    "SAVINGS_PLAN_INVOICE_CREATED": "Inversión",
+    "TRADING_SAVINGSPLAN_EXECUTED": "Inversión",
+    "TRADING_TRADE_EXECUTED": "Inversión",
+    "IPO_TRADE_EXECUTED": "Inversión",
+    "PRIVATE_MARKETS_ORDER_CREATED": "Inversión",
+    "PRIVATE_MARKETS_TRADE_EXECUTED": "Inversión",
+    "PRIVATE_MARKET_FUND_TRADE_EXECUTED": "Inversión",
+    "INCOMING_TRANSFER": "Nómina e ingresos",
+    "INCOMING_TRANSFER_DELEGATION": "Nómina e ingresos",
+    "BANK_TRANSACTION_INCOMING": "Nómina e ingresos",
+    "ACCOUNT_TRANSFER_INCOMING": "Nómina e ingresos",
+    "PAYMENT_INBOUND": "Nómina e ingresos",
+    "PAYMENT_INBOUND_SEPA_DIRECT_DEBIT": "Nómina e ingresos",
+    "PAYMENT_INBOUND_APPLE_PAY": "Movimientos internos",
+    "PAYMENT_INBOUND_GOOGLE_PAY": "Movimientos internos",
+    "PAYMENT_INBOUND_CREDIT_CARD": "Movimientos internos",
+    "OUTGOING_TRANSFER": "Transferencias enviadas",
+    "OUTGOING_TRANSFER_DELEGATION": "Transferencias enviadas",
+    "BANK_TRANSACTION_OUTGOING": "Transferencias enviadas",
+    "PAYMENT_OUTBOUND": "Transferencias enviadas",
+    "JUNIOR_P2P_TRANSFER": "Transferencias enviadas"
+  },
+  "textFirstEventTypes": [
+    "BANK_TRANSACTION_OUTGOING",
+    "CARD_SUCCESSFUL_TRANSACTION",
+    "CARD_TRANSACTION",
+    "OUTGOING_TRANSFER",
+    "OUTGOING_TRANSFER_DELEGATION",
+    "PAYMENT_OUTBOUND"
+  ],
+  "fallback": {
+    "positive": "Nómina e ingresos",
+    "negative": "Otros gastos"
+  },
+  "import": {
+    "skipEventTypes": [
+      "CARD_FAILED_TRANSACTION",
+      "CARD_FAILED_VERIFICATION",
+      "CARD_SUCCESSFUL_VERIFICATION",
+      "CARD_VERIFICATION"
+    ],
+    "skipStatuses": [
+      "CANCELED",
+      "CANCELLED",
+      "FAILED",
+      "REJECTED"
+    ]
+  }
+}
