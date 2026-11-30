@@ -263,8 +263,9 @@ extension CategorySpec.MerchantNormalization: Decodable {
             return
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        steps = (try? container.decodeIfPresent([CategorySpec.NormalizationStep].self, forKey: .steps)) ?? []
-        titleCaseIfNoLowercase = (try? container.decodeIfPresent(Bool.self, forKey: .titleCaseIfNoLowercase)) ?? false
+        self.init(
+            steps: (try? container.decodeIfPresent([CategorySpec.NormalizationStep].self, forKey: .steps)) ?? [],
+            titleCaseIfNoLowercase: (try? container.decodeIfPresent(Bool.self, forKey: .titleCaseIfNoLowercase)) ?? false)
     }
 }
 
