@@ -1,0 +1,119 @@
+import json
+
+import pytest
+from fake_tr import FakeApi, factory
+from test_tr_fetch import PORTFOLIO_RESPONSES, _item, _pages
+
+from finanzas import cli, config, db, service
+from finanzas import sync as sync_alias
+from finanzas.config import SHARED_DIR
+from finanzas.tr import credentials
+from finanzas.tr.session import TRSession
+
+
+@pytest.fixture
+def data_dir(tmp_path, monkeypatch):
+    d = tmp_path / "datos"
+    monkeypatch.setattr(config, "DATA_DIR", d)
+    monkeypatch.setattr(config, "DB_PATH", d / "finanzas.db")
+    monkeypatch.setattr(config, "EVENTS_FILE", d / "raw" / "all_events.json")
+    monkeypatch.setattr(config, "COOKIES_FILE", d / "tr_cookies.txt")
+    monkeypatch.setattr(config, "LOCK_FILE", d / "sync.lock")
+    return d
+
+
+def _use_api(monkeypatch, tmp_path, api):
+    def make(creds=None):
+        return TRSession(creds, cookies_file=config.COOKIES_FILE, api_factory=factory(api),
+                         pytr_dir=tmp_path / "pytr", sleep=lambda s: None)
+
+    monkeypatch.setattr(cli, "_session", make)
+    monkeypatch.setattr(service, "TRSession", make)
+
+
+def test_desktop_placeholders(capsys):
+    assert cli.main(["agent"]) == 0
+    assert cli.main(["dashboard"]) == 0
+    assert capsys.readouterr().out.count("disponible en la app de escritorio") == 2
+
+
+def test_import_offline(data_dir, tmp_path, capsys):
+    events = [c["event"] for c in json.loads((SHARED_DIR / "fixtures" / "events.json").read_text("utf-8"))["cases"]]
+    path = tmp_path / "all_events.json"
+    path.write_text(json.dumps(events), encoding="utf-8")
+    assert cli.main(["import", str(path)]) == 0
+    with db.connect() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM transactions").fetchone()[0] > 0
+    assert "nuevos" in capsys.readouterr().out
+    assert cli.main(["import", str(tmp_path / "no-existe.json")]) == 1
+
+
+def test_login_asks_credentials_once_and_waits_for_the_app(data_dir, tmp_path, monkeypatch, capsys):
+    api = FakeApi(statuses=("PENDING", "CONFIRMED"))
+    _use_api(monkeypatch, tmp_path, api)
+    monkeypatch.setattr("builtins.input", lambda prompt="": "+34600000000")
+    monkeypatch.setattr(cli, "getpass", lambda prompt="": "1234")
+
+    assert cli.main(["login"]) == 0
+    out = capsys.readouterr().out
+    assert "Confirma el acceso en la app de Trade Republic" in out
+    assert credentials.load() == credentials.Credentials("+34600000000", "1234")
+
+    # La segunda vez usa las credenciales guardadas (no pregunta) y la sesión ya vale.
+    monkeypatch.setattr("builtins.input", lambda prompt="": pytest.fail("no debería preguntar"))
+    _use_api(monkeypatch, tmp_path, FakeApi(valid_session=True))
+    assert cli.main(["login"]) == 0
+    assert "Ya tienes la sesión iniciada" in capsys.readouterr().out
+
+
+def test_login_with_authenticator_code(data_dir, tmp_path, monkeypatch, capsys):
+    credentials.save("+34600000000", "1234")
+    api = FakeApi(needs_code=True)
+    _use_api(monkeypatch, tmp_path, api)
+    monkeypatch.setattr("builtins.input", lambda prompt="": "123456")
+    assert cli.main(["login"]) == 0
+    assert ("complete", "123456") in api.calls
+
+
+def test_login_rejected(data_dir, tmp_path, monkeypatch, capsys):
+    credentials.save("+34600000000", "1234")
+    _use_api(monkeypatch, tmp_path, FakeApi(statuses=("PENDING", "REJECTED")))
+    assert cli.main(["login"]) == cli.EXIT_LOGIN_REQUIRED
+    assert "--cambiar" in capsys.readouterr().out
+
+
+def test_sync_and_status(data_dir, tmp_path, monkeypatch, capsys):
+    credentials.save("+34600000000", "1234")
+    _use_api(monkeypatch, tmp_path, FakeApi(valid_session=True, responses=PORTFOLIO_RESPONSES,
+                                            timeline_pages=_pages([_item(2), _item(1)])))
+    assert cli.main(["sync"]) == 0
+    assert "2 movimientos nuevos" in capsys.readouterr().out
+
+    _use_api(monkeypatch, tmp_path, FakeApi(valid_session=False))
+    assert cli.main(["sync", "--full"]) == cli.EXIT_LOGIN_REQUIRED
+    assert "finanzas login" in capsys.readouterr().out
+
+    assert cli.main(["status"]) == 0
+    out = capsys.readouterr().out
+    assert "2 movimientos" in out and "login_required" in out and "Última correcta" in out
+
+
+def test_logout(data_dir, tmp_path, monkeypatch, capsys):
+    credentials.save("+34600000000", "1234")
+    _use_api(monkeypatch, tmp_path, FakeApi())
+    config.COOKIES_FILE.parent.mkdir(parents=True)
+    config.COOKIES_FILE.write_text("# Netscape HTTP Cookie File\n")
+    assert cli.main(["logout", "--mantener-credenciales"]) == 0
+    assert not config.COOKIES_FILE.exists() and credentials.load() is not None
+    assert cli.main(["logout"]) == 0
+    assert credentials.load() is None
+
+
+def test_python_m_finanzas_sync_alias(data_dir, tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(cli, "main", lambda argv: calls.append(argv) or 0)
+    sync_alias.main([])
+    sync_alias.main(["--full"])
+    sync_alias.main(["--demo"])
+    sync_alias.main(["--solo-importar"])
+    assert calls == [["sync"], ["sync", "--full"], ["demo"], ["import", str(config.EVENTS_FILE)]]

@@ -1,5 +1,237 @@
-"""Punto de entrada de la línea de comandos ``finanzas``."""
+"""Línea de comandos ``finanzas``.
 
-from .sync import main
+    finanzas login            inicia sesión en Trade Republic (una vez)
+    finanzas sync [--full]    descarga movimientos y cartera
+    finanzas status           estado de la sesión y de la última sincronización
+    finanzas logout           cierra la sesión y olvida teléfono y PIN
+    finanzas demo             genera datos de ejemplo
+    finanzas import FICHERO   importa un all_events.json de pytr sin conectarse
+"""
 
-__all__ = ["main"]
+import argparse
+import sys
+from datetime import datetime
+from getpass import getpass
+from pathlib import Path
+
+from . import config, db
+
+EXIT_OK, EXIT_ERROR, EXIT_LOGIN_REQUIRED, EXIT_BUSY = 0, 1, 2, 3
+
+
+def _session(creds=None):
+    from .tr.session import TRSession
+
+    return TRSession(creds)
+
+
+def _when(iso: str | None) -> str:
+    if not iso:
+        return "—"
+    try:
+        return datetime.fromisoformat(iso).strftime("%d/%m/%Y %H:%M")
+    except ValueError:
+        return iso
+
+
+# --- login / logout --------------------------------------------------------
+
+def _ask_credentials():
+    from .tr import credentials
+
+    print("Inicia sesión con tu cuenta de Trade Republic. El teléfono y el PIN se guardan "
+          "en el almacén seguro del sistema.")
+    phone = input("Teléfono (con prefijo, p. ej. +34600123456): ").strip()
+    pin = getpass("PIN (no se muestra): ").strip()
+    try:
+        return credentials.save(phone, pin)
+    except credentials.CredentialsError as e:
+        print(f"{e}. Se usarán solo para esta sesión.")
+        return credentials.Credentials(phone, pin)
+
+
+def cmd_login(args) -> int:
+    from .tr import credentials
+    from .tr.session import ConnectionProblem, LoginCancelled, LoginError
+
+    creds = None if args.cambiar else credentials.load()
+    if creds is None:
+        creds = _ask_credentials()
+    else:
+        print(f"Usando el teléfono guardado {credentials.mask_phone(creds.phone)}.")
+    session = _session(creds)
+    try:
+        if session.resume():
+            print("Ya tienes la sesión iniciada. Para sincronizar: finanzas sync")
+            return EXIT_OK
+        challenge = session.start_login()
+        if challenge.needs_code:
+            code = input("Código de tu app de autenticación: ").strip()
+            session.submit_code(code)
+        else:
+            print("Confirma el acceso en la app de Trade Republic")
+
+            def tick(remaining: float) -> None:
+                print(f"\r  Esperando confirmación… {int(remaining):3d} s ", end="", flush=True)
+
+            try:
+                session.wait_for_confirmation(poll_cb=tick)
+            finally:
+                print()
+    except (LoginCancelled, KeyboardInterrupt):
+        print("Login cancelado.")
+        return EXIT_ERROR
+    except TimeoutError:
+        print("No se ha confirmado a tiempo. Vuelve a ejecutar «finanzas login».")
+        return EXIT_LOGIN_REQUIRED
+    except LoginError as e:
+        print(f"Trade Republic ha rechazado el login: {e}")
+        print("Si el teléfono o el PIN no son correctos: finanzas login --cambiar")
+        return EXIT_LOGIN_REQUIRED
+    except ConnectionProblem as e:
+        print(e)
+        return EXIT_ERROR
+    for notice in session.notices:
+        print(notice)
+    print("Sesión iniciada. Para sincronizar: finanzas sync")
+    return EXIT_OK
+
+
+def cmd_logout(args) -> int:
+    _session().logout(forget_credentials=not args.mantener_credenciales)
+    print("Sesión cerrada." + ("" if args.mantener_credenciales else " Teléfono y PIN olvidados."))
+    return EXIT_OK
+
+
+# --- sync / status ---------------------------------------------------------
+
+def cmd_sync(args) -> int:
+    from . import service
+
+    last = {"msg": ""}
+
+    def on_status(message: str) -> None:
+        if message and message != last["msg"]:
+            last["msg"] = message
+            print(message, flush=True)
+
+    result = service.run_sync(full=args.full, on_status=on_status)
+    if result.status == service.OK:
+        print(f"Base de datos: {config.DB_PATH}")
+        return EXIT_OK
+    if result.status == service.LOGIN_REQUIRED:
+        return EXIT_LOGIN_REQUIRED
+    if result.status == service.BUSY:
+        return EXIT_BUSY
+    return EXIT_ERROR
+
+
+def cmd_status(args) -> int:
+    from . import service
+    from .tr import credentials
+
+    st = service.sync_status()
+    creds = credentials.load()
+    count = 0
+    if config.DB_PATH.exists():
+        with db.connect() as conn:
+            count = conn.execute("SELECT COUNT(*) FROM transactions").fetchone()[0]
+    print(f"Carpeta de datos:      {config.DATA_DIR}")
+    print(f"Base de datos:         {config.DB_PATH} ({count} movimientos)")
+    print(f"Teléfono guardado:     {credentials.mask_phone(creds.phone) if creds else 'no'}")
+    print(f"Sesión guardada:       {'sí' if st['has_session'] else 'no (inicia sesión con «finanzas login»)'}")
+    print(f"Sincronizando ahora:   {'sí' if st['running'] else 'no'}")
+    last, last_ok = st["last"], st["last_ok"]
+    if last:
+        print(f"Última sincronización: {_when(last['finished_at'])} · {last['status']}"
+              + (f" · {last['message']}" if last["message"] else ""))
+    else:
+        print("Última sincronización: nunca")
+    if last_ok and last and last_ok["id"] != last["id"]:
+        print(f"Última correcta:       {_when(last_ok['finished_at'])} · {last_ok['new']} nuevos")
+    return EXIT_OK
+
+
+# --- datos sin conexión ----------------------------------------------------
+
+def cmd_demo(args) -> int:
+    from .demo import build_demo
+
+    build_demo()
+    return EXIT_OK
+
+
+def cmd_import(args) -> int:
+    from .importer import load_events
+
+    path = Path(args.fichero)
+    if not path.is_file():
+        print(f"No existe {path}.")
+        return EXIT_ERROR
+    rows = load_events(path)
+    with db.connect() as conn:
+        new, updated = db.upsert_transactions(conn, rows)
+    print(f"Movimientos: {new} nuevos, {updated} actualizados. Base de datos: {config.DB_PATH}")
+    return EXIT_OK
+
+
+# --- Pendientes: los implementa la app de escritorio -----------------------
+
+def cmd_desktop_placeholder(args) -> int:
+    # PENDIENTE (app de escritorio): «agent» arrancará el agente de la bandeja del
+    # sistema y «dashboard» abrirá la ventana de la app.
+    print(f"«finanzas {args.command}» estará disponible en la app de escritorio.")
+    return EXIT_OK
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="finanzas", description="Finanzas personales con Trade Republic.",
+        epilog="Tus datos se guardan en " + str(config.DATA_DIR))
+    sub = parser.add_subparsers(dest="command", metavar="orden", required=True)
+
+    p = sub.add_parser("login", help="iniciar sesión en Trade Republic",
+                       description="Inicia sesión. Trade Republic te pedirá confirmar el acceso en la app del móvil.")
+    p.add_argument("--cambiar", action="store_true", help="volver a pedir el teléfono y el PIN")
+    p.set_defaults(func=cmd_login)
+
+    p = sub.add_parser("logout", help="cerrar la sesión y olvidar teléfono y PIN")
+    p.add_argument("--mantener-credenciales", action="store_true", help="cerrar la sesión pero recordar teléfono y PIN")
+    p.set_defaults(func=cmd_logout)
+
+    p = sub.add_parser("sync", help="descargar movimientos y cartera",
+                       description="Descarga los movimientos nuevos y la cartera. No inicia sesión: "
+                                   "si la sesión ha caducado, ejecuta «finanzas login».")
+    p.add_argument("--full", action="store_true", help="descargar todo el historial, no solo lo nuevo")
+    p.set_defaults(func=cmd_sync)
+
+    p = sub.add_parser("status", help="estado de la sesión y de la última sincronización")
+    p.set_defaults(func=cmd_status)
+
+    p = sub.add_parser("demo", help="generar datos de ejemplo (sin cuenta)")
+    p.set_defaults(func=cmd_demo)
+
+    p = sub.add_parser("import", help="importar un all_events.json de pytr sin conectarse")
+    p.add_argument("fichero", help="ruta al all_events.json")
+    p.set_defaults(func=cmd_import)
+
+    for name, text in (("agent", "agente en segundo plano (app de escritorio)"),
+                       ("dashboard", "abrir el panel (app de escritorio)")):
+        p = sub.add_parser(name, help=text)
+        p.set_defaults(func=cmd_desktop_placeholder)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(errors="replace")
+            except ValueError:
+                pass
+    args = build_parser().parse_args(argv)
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

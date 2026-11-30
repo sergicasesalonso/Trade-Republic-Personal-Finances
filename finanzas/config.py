@@ -36,7 +36,6 @@ RAW_DIR = DATA_DIR / "raw"
 DB_PATH = DATA_DIR / "finanzas.db"
 DEMO_DIR = DATA_DIR / "demo"
 EVENTS_FILE = RAW_DIR / "all_events.json"
-PORTFOLIO_FILE = RAW_DIR / "portfolio.csv"
 COOKIES_FILE = DATA_DIR / "tr_cookies.txt"
 LOCK_FILE = DATA_DIR / "sync.lock"
 

@@ -1,7 +1,6 @@
-"""Convierte los eventos del timeline de Trade Republic (all_events.json de pytr)
-y el CSV de cartera en filas para la base de datos."""
+"""Convierte los eventos del timeline de Trade Republic (``timelineTransactions``,
+o un all_events.json de pytr) en filas para la base de datos."""
 
-import csv
 import json
 from datetime import datetime
 from pathlib import Path
@@ -62,33 +61,3 @@ def load_events(path: Path) -> list[dict]:
     with open(path, encoding="utf-8") as f:
         return events_to_rows(json.load(f))
 
-
-def _num(value: str) -> float | None:
-    value = (value or "").strip()
-    if not value:
-        return None
-    # pytr puede localizar decimales (1.234,56); normalizamos.
-    if "," in value and "." in value:
-        value = value.replace(".", "").replace(",", ".")
-    elif "," in value:
-        value = value.replace(",", ".")
-    return float(value)
-
-
-def load_portfolio_csv(path: Path) -> list[dict]:
-    with open(path, encoding="utf-8") as f:
-        reader = csv.reader(f, delimiter=";")
-        next(reader, None)  # cabecera: Name;ISIN;quantity;price;avgCost;netValue
-        out = []
-        for row in reader:
-            if len(row) < 6:
-                continue
-            out.append({
-                "name": row[0],
-                "isin": row[1],
-                "quantity": _num(row[2]),
-                "price": _num(row[3]),
-                "avg_cost": _num(row[4]),
-                "net_value": _num(row[5]),
-            })
-    return out
