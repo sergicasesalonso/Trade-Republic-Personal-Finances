@@ -3,12 +3,13 @@ comportamiento, hay que actualizar los fixtures y ambas implementaciones."""
 
 import json
 import math
+import re
 from datetime import date
 
 import pytest
 
 from finanzas import budget, db
-from finanzas.categories import categorize
+from finanzas.categories import categorize, normalize_merchant, spec
 from finanzas.config import SHARED_DIR
 from finanzas.importer import event_to_row
 
@@ -32,6 +33,32 @@ def _close(a, b) -> bool:
 def test_categorize_fixture(case):
     rules = [(r["pattern"], r["category"]) for r in case["userRules"]]
     assert categorize(case["title"], case["eventType"], case["amount"], rules) == case["expected"]
+
+
+@pytest.mark.parametrize("case", _load("merchants.json"), ids=lambda c: c["title"] or "vacío")
+def test_merchants_fixture(case):
+    assert normalize_merchant(case["title"]) == case["expected"]
+
+
+def _all_patterns() -> list[str]:
+    s = spec()
+    return ([r["pattern"] for r in s["merchantRules"]]
+            + [st["pattern"] for st in s["merchantNormalization"]["steps"]])
+
+
+# Sintaxis que acepta Python pero no ICU (NSRegularExpression), o al revés.
+_NOT_PORTABLE = re.compile(r"\(\?P|\(\?>|\(\?#|(?<!\\)[*+?}]\+|\\Z|\(\?[aiLmsux]+\)")
+
+
+@pytest.mark.parametrize("pattern", _all_patterns())
+def test_patterns_are_portable_to_icu(pattern):
+    re.compile(pattern)
+    assert not _NOT_PORTABLE.search(pattern), pattern
+
+
+@pytest.mark.parametrize("step", spec()["merchantNormalization"]["steps"], ids=lambda s: s["pattern"][:20])
+def test_normalization_replacements_are_literal(step):
+    assert "\\" not in step["replacement"] and "$" not in step["replacement"]
 
 
 @pytest.mark.parametrize("case", _load("events.json"), ids=lambda c: c["event"]["id"])

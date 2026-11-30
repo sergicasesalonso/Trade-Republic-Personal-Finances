@@ -47,6 +47,30 @@ FALLBACK_POSITIVE: str = _SPEC["fallback"]["positive"]
 FALLBACK_NEGATIVE: str = _SPEC["fallback"]["negative"]
 
 
+# Normalización del nombre del comercio (ver merchantNormalization en categories.json).
+_MERCHANT_STEPS: list[tuple[re.Pattern, str]] = [
+    (re.compile(s["pattern"], re.IGNORECASE), s["replacement"]) for s in _SPEC["merchantNormalization"]["steps"]
+]
+_MERCHANT_TITLE_CASE: bool = _SPEC["merchantNormalization"]["titleCaseIfNoLowercase"]
+_WORD_START = re.compile(r"(^|\s)(\S)")
+
+
+def normalize_merchant(title: str | None) -> str:
+    """Nombre limpio del comercio: sin ids tras ``*``, ciudad, números finales ni "SL/SA".
+
+    p. ej. ``"MERCADONA BARCELONA"`` -> ``"Mercadona"``, ``"SumUp  *Bar Pepe SL"`` -> ``"Bar Pepe"``.
+    """
+    original = " ".join((title or "").split())
+    text = original
+    for pattern, replacement in _MERCHANT_STEPS:
+        text = pattern.sub(replacement, text)
+    if not text:
+        return original
+    if _MERCHANT_TITLE_CASE and text == text.upper():
+        text = _WORD_START.sub(lambda m: m.group(1) + m.group(2).upper(), text.lower())
+    return text
+
+
 def _match_default_rules(text: str) -> str | None:
     for pattern, category in DEFAULT_RULES:
         if re.search(pattern, text, re.IGNORECASE):

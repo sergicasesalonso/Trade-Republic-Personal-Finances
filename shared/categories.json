@@ -234,6 +234,72 @@
     "positive": "Nómina e ingresos",
     "negative": "Otros gastos"
   },
+  "merchantNormalization": {
+    "$comment": "Nombre de comercio normalizado (columna merchant). Se aplican los pasos en orden: cada 'pattern' es una regex sin distinguir mayúsculas y cada coincidencia se sustituye por 'replacement' (texto literal, sin referencias a grupos). Si el resultado no tiene ninguna minúscula, se pasa a minúsculas y se pone en mayúscula el primer carácter de cada palabra (el inicio del texto o lo que sigue a un espacio). Si queda vacío, se devuelve el título original sin espacios sobrantes.",
+    "steps": [
+      {
+        "pattern": "\\s+",
+        "replacement": " "
+      },
+      {
+        "pattern": "^ | $",
+        "replacement": ""
+      },
+      {
+        "pattern": "^(?:sumup|zettle|izettle|sq|square|loomisp|paypal|pp|tst|ccv|mollie|stripe|nayax|viva ?wallet)\\s*[_*]+\\s*",
+        "replacement": ""
+      },
+      {
+        "pattern": "^[^*]*\\*+\\s*(?=\\S+\\s+\\S)",
+        "replacement": ""
+      },
+      {
+        "pattern": "\\s*\\*.*$",
+        "replacement": ""
+      },
+      {
+        "pattern": "^www\\.",
+        "replacement": ""
+      },
+      {
+        "pattern": "\\.(?:com|es|de|fr|it|nl|eu|net|org|se|io|co\\.uk)\\b.*$",
+        "replacement": ""
+      },
+      {
+        "pattern": "\\s+#?\\d[\\d./-]*$",
+        "replacement": ""
+      },
+      {
+        "pattern": "[\\s,.]+(?:s\\.?\\s?l\\.?\\s?u|s\\.?\\s?l|s\\.?\\s?a\\.?\\s?u|s\\.?\\s?a|s\\.?\\s?c\\.?\\s?p|s\\.?\\s?r\\.?\\s?l\\.?\\s?s|s\\.?\\s?r\\.?\\s?l|gmbh|ag|ab|hb|b\\.?\\s?v|n\\.?\\s?v|ltd|limited|inc|llc|plc|sas|sarl|oy|as|aps)\\.?$",
+        "replacement": ""
+      },
+      {
+        "pattern": "(?:[\\s,-]+(?:barcelona|bcn|madrid|valencia|sevilla|zaragoza|malaga|málaga|bilbao|palma|alicante|murcia|granada|girona|tarragona|lleida|badalona|hospitalet|sabadell|terrassa|poble ?nou|gotic|gòtic|goteborg|göteborg|gothenburg|stockholm|malmo|malmö|copenhagen|kobenhavn|oslo|helsinki|zagreb|london|paris|berlin|munchen|münchen|munich|lisboa|lisbon|porto|amsterdam|roma|rome|milano|milan|es|esp|espana|españa|spain|se|swe|sweden|sverige|deu|nl|fr|pt|gb|uk|ie|hr|mt))+$",
+        "replacement": ""
+      },
+      {
+        "pattern": "\\s+(?:de|del|da|di|du)$",
+        "replacement": ""
+      },
+      {
+        "pattern": "\\s+#?\\d[\\d./-]*$",
+        "replacement": ""
+      },
+      {
+        "pattern": "[\\s,.]+(?:s\\.?\\s?l\\.?\\s?u|s\\.?\\s?l|s\\.?\\s?a\\.?\\s?u|s\\.?\\s?a|s\\.?\\s?c\\.?\\s?p|s\\.?\\s?r\\.?\\s?l\\.?\\s?s|s\\.?\\s?r\\.?\\s?l|gmbh|ag|ab|hb|b\\.?\\s?v|n\\.?\\s?v|ltd|limited|inc|llc|plc|sas|sarl|oy|as|aps)\\.?$",
+        "replacement": ""
+      },
+      {
+        "pattern": "[\\s,.\\-_/]+$",
+        "replacement": ""
+      },
+      {
+        "pattern": "^[\\s,.\\-_/]+",
+        "replacement": ""
+      }
+    ],
+    "titleCaseIfNoLowercase": true
+  },
   "import": {
     "skipEventTypes": [
       "CARD_FAILED_TRANSACTION",

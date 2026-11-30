@@ -1,0 +1,137 @@
+{
+  "$comment": "normalize_merchant(title) == expected, con los pasos de merchantNormalization en shared/categories.json.",
+  "cases": [
+    {
+      "title": "MERCADONA BARCELONA",
+      "expected": "Mercadona"
+    },
+    {
+      "title": "LIDL 1234 MADRID",
+      "expected": "Lidl"
+    },
+    {
+      "title": "Burger King 0123 Madrid",
+      "expected": "Burger King"
+    },
+    {
+      "title": "SumUp  *Bar Pepe SL",
+      "expected": "Bar Pepe"
+    },
+    {
+      "title": "Zettle_*Cafe Central AB",
+      "expected": "Cafe Central"
+    },
+    {
+      "title": "NMB*Sushi Take Away",
+      "expected": "Sushi Take Away"
+    },
+    {
+      "title": "AMZN Mktp ES*2X3Y45",
+      "expected": "AMZN Mktp"
+    },
+    {
+      "title": "UBER *TRIP",
+      "expected": "Uber"
+    },
+    {
+      "title": "PAYPAL *NETFLIX",
+      "expected": "Netflix"
+    },
+    {
+      "title": "Netflix.com",
+      "expected": "Netflix"
+    },
+    {
+      "title": "www.amazon.es",
+      "expected": "amazon"
+    },
+    {
+      "title": "Apple.com/bill",
+      "expected": "Apple"
+    },
+    {
+      "title": "BOLT.EU/O/2405",
+      "expected": "Bolt"
+    },
+    {
+      "title": "Booking.com",
+      "expected": "Booking"
+    },
+    {
+      "title": "Coop Sweden",
+      "expected": "Coop"
+    },
+    {
+      "title": "SUPERMARKET 154",
+      "expected": "Supermarket"
+    },
+    {
+      "title": "ESTACION DE SERVICIO 23",
+      "expected": "Estacion De Servicio"
+    },
+    {
+      "title": "RESTAURANTE EL PATIO S.L.U.",
+      "expected": "Restaurante El Patio"
+    },
+    {
+      "title": "VUELING AIRLINES SA",
+      "expected": "Vueling Airlines"
+    },
+    {
+      "title": "APARC. CENTRE,SA",
+      "expected": "Aparc. Centre"
+    },
+    {
+      "title": "Ajuntament de Barcelona",
+      "expected": "Ajuntament"
+    },
+    {
+      "title": "Pizzeria Da Marco Barcelona",
+      "expected": "Pizzeria Da Marco"
+    },
+    {
+      "title": "BAR CENTRAL POBLE NOU",
+      "expected": "Bar Central"
+    },
+    {
+      "title": "Cafe Sol Gotic",
+      "expected": "Cafe Sol"
+    },
+    {
+      "title": "MCDONALD'S",
+      "expected": "Mcdonald's"
+    },
+    {
+      "title": "McDonald's",
+      "expected": "McDonald's"
+    },
+    {
+      "title": "IKEA",
+      "expected": "Ikea"
+    },
+    {
+      "title": "H&M ES",
+      "expected": "H&m"
+    },
+    {
+      "title": "7-ELEVEN",
+      "expected": "7-eleven"
+    },
+    {
+      "title": "  Glovo   ",
+      "expected": "Glovo"
+    },
+    {
+      "title": "Repsol",
+      "expected": "Repsol"
+    },
+    {
+      "title": "*",
+      "expected": "*"
+    },
+    {
+      "title": "",
+      "expected": ""
+    }
+  ]
+}
