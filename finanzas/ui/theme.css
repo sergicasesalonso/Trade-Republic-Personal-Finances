@@ -445,3 +445,54 @@ button:focus-visible, a:focus-visible, input:focus-visible, [role="radio"]:focus
   /* Filtros de Movimientos a todo el ancho */
   .st-key-tx_filters > * { width: 100% !important; flex: 1 1 100% !important; }
 }
+
+/* --- Barra de estado (todas las páginas) ------------------------------------------ */
+
+.st-key-status_bar { margin: -12px 0 12px; min-height: 32px; }
+.st-key-status_bar [data-testid="stHtml"] { flex: 1 1 auto; min-width: 0; }
+.tr-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--tr-muted);
+  line-height: 1.4;
+  min-width: 0;
+}
+.tr-status-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tr-status-sub { white-space: nowrap; }
+.tr-status-dot {
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--tr-text);
+}
+.tr-status-busy { animation: tr-pulse 1.2s ease-in-out infinite; }
+@keyframes tr-pulse { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .tr-status-busy { animation: none; } }
+.st-key-status_bar [data-testid="stBaseButton-tertiary"] { min-height: 32px; padding: 0 4px; }
+.st-key-status_bar [data-testid="stBaseButton-tertiary"] p {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--tr-text);
+  white-space: nowrap;
+}
+.st-key-status_bar [data-testid="stBaseButton-tertiary"]:disabled p { color: var(--tr-muted); }
+@media (max-width: 640px) {
+  .st-key-status_bar { margin-top: -4px; }
+  .tr-status-sub { display: none; }
+}
+
+/* --- Bienvenida y conexión ---------------------------------------------------------- */
+
+.st-key-onboarding { max-width: 480px; margin: 0 auto; gap: 16px; }
+.tr-onb-head { padding: 8px 0 4px; }
+.tr-onb-logo { width: 48px; height: 48px; border-radius: 12px; display: block; margin-bottom: 20px; }
+.tr-onb-lead { font-size: 15px; color: var(--tr-muted); margin: 8px 0 0; line-height: 1.45; }
+.tr-onb-sub { font-size: 13px; color: var(--tr-muted); margin-top: 2px; line-height: 1.4; }
+.tr-onb-features .tr-row { min-height: 0; align-items: flex-start; }
+.tr-onb-error { font-size: 15px; font-weight: 500; margin: 4px 0 0; }
+.st-key-surface_login, .st-key-surface_flow { gap: 12px; }
+.st-key-onb_alt [data-testid="stBaseButton-tertiary"] p { color: var(--tr-muted); font-weight: 500; }
+.st-key-onb_alt [data-testid="stBaseButton-tertiary"]:hover p { color: var(--tr-text); }
