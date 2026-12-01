@@ -144,3 +144,34 @@ def test_registry_keeps_flows_between_reruns():
     assert jobs.get_flow(flow_id) is flow
     jobs.forget_flow(flow_id)
     assert jobs.get_flow(flow_id) is None and jobs.get_flow(None) is None
+
+
+def test_login_flow_keeps_the_working_login_until_new_credentials_are_accepted(tmp_path):
+    credentials.save("+34600000000", "1234")
+    cookies = tmp_path / "tr_cookies.txt"
+    cookies.write_text("# Netscape HTTP Cookie File\n", encoding="utf-8")
+    api = FakeApi(statuses=("PENDING", "REJECTED"))
+    flow = jobs.LoginFlow("+34611111111", "9999", session_factory=_factory(tmp_path, api),
+                          sync=_fake_sync([])).start()
+    assert flow.wait(5).state == jobs.FAILED
+    assert credentials.load() == credentials.Credentials("+34600000000", "1234")
+    assert cookies.exists() and "resume" not in api.calls
+
+    api = FakeApi(statuses=("PENDING", "CONFIRMED"))
+    flow = jobs.LoginFlow("+34611111111", "9999", session_factory=_factory(tmp_path, api),
+                          sync=_fake_sync([])).start()
+    assert flow.wait(5).state == jobs.DONE
+    assert credentials.load() == credentials.Credentials("+34611111111", "9999")
+    assert api.saved >= 1  # la sesión nueva sustituye a la anterior
+
+
+def test_login_flow_warns_if_the_keyring_fails_after_login(tmp_path, monkeypatch):
+    def broken(phone, pin):
+        raise credentials.CredentialsError("sin almacén")
+
+    monkeypatch.setattr(credentials, "save", broken)
+    api = FakeApi(statuses=("PENDING", "CONFIRMED"))
+    flow = jobs.LoginFlow("+34611111111", "9999", session_factory=_factory(tmp_path, api),
+                          sync=_fake_sync([])).start()
+    final = flow.wait(5)
+    assert final.state == jobs.DONE and "Administrador de credenciales" in final.notice

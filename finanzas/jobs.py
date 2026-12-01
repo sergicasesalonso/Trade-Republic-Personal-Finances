@@ -98,8 +98,9 @@ class LoginFlow:
     """Login completo en un hilo: credenciales, confirmación en el móvil (o código) y
     la primera sincronización.
 
-    - ``phone``/``pin``: si se pasan, se guardan en el almacén seguro y se empieza
-      un login nuevo; si no, se usan los guardados.
+    - ``phone``/``pin``: si se pasan, se empieza un login nuevo con ellos y solo se
+      guardan en el almacén seguro (sustituyendo la sesión anterior) cuando Trade
+      Republic los acepta; si no, se usan los guardados.
     - ``session_factory(creds)``: crea la ``TRSession`` (los tests pasan una falsa).
     - ``sync``: la función de sincronización (``service.run_sync``).
     """
@@ -173,15 +174,18 @@ class LoginFlow:
         return TRSession(creds)
 
     def _credentials(self):
+        """Credenciales nuevas, solo en memoria hasta que Trade Republic las acepte."""
         if not (self.phone or self.pin):
             return None
+        return credentials.Credentials(self.phone, self.pin)
+
+    def _remember(self, creds) -> None:
         try:
-            return credentials.save(self.phone, self.pin)
+            credentials.save(creds.phone, creds.pin)
         except credentials.CredentialsError:
-            self._set(STARTING, "Conectando con Trade Republic…",
-                      notice="No se han podido guardar el teléfono y el PIN en el Administrador de "
-                             "credenciales: se usarán solo mientras la app esté abierta.")
-            return credentials.Credentials(self.phone, self.pin)
+            with self._lock:  # el aviso se muestra con el siguiente estado
+                self._state.notice = ("No se han podido guardar el teléfono y el PIN en el Administrador de "
+                                      "credenciales: se usarán solo mientras la app esté abierta.")
 
     def _wait_for_code(self, session) -> None:
         error = ""
@@ -213,8 +217,8 @@ class LoginFlow:
             session = self._session(creds)
             if not session.has_credentials:
                 raise ValueError("Introduce tu teléfono y tu PIN de Trade Republic.")
-            if creds is not None:
-                session.logout(forget_credentials=False)  # credenciales nuevas: sesión nueva
+            # Credenciales nuevas: login nuevo. La sesión guardada no se toca hasta que
+            # Trade Republic acepte el login (entonces pytr la sobrescribe con la nueva).
             resumed = creds is None and session.resume()
             if not resumed:
                 if self._cancel.is_set():
@@ -230,6 +234,8 @@ class LoginFlow:
                     session.wait_for_confirmation(timeout=remaining, poll_cb=self._poll)
             with self._lock:
                 self._expires_at = None
+            if creds is not None:
+                self._remember(creds)
             self._set(SYNCING, "Descargando tus movimientos…")
             sync = self._sync or service.run_sync
             result = sync(full=self.full, session=session,
