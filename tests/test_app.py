@@ -83,3 +83,35 @@ def test_dashboard_with_account_shows_status_bar(data_dir):
     assert not at.exception
     text = _texts(at)
     assert "Aún no se ha sincronizado" in text and "Sincronizar ahora" in text
+
+
+def test_settings_show_account_sync_and_history(data_dir):
+    from finanzas import db
+
+    demo.build_demo()
+    with db.connect(config.DB_PATH) as conn:
+        db.log_sync(conn, "2026-11-30T10:00:00", "2026-11-30T10:01:00", "ok", 4, 1)
+        db.log_sync(conn, "2026-11-30T13:00:00", "2026-11-30T13:00:02", "login_required",
+                    message="Hay que iniciar sesión")
+    at = _app()
+    at.session_state["use_demo"] = True
+    at.run()
+    at.switch_page("app_pages/ajustes.py").run()
+    assert not at.exception
+    text = _texts(at)
+    for expected in ("Cuenta de Trade Republic", "Sincronización automática", "Historial de sincronizaciones",
+                     "4 nuevos, 1 actualizados", "Había que confirmar el acceso", "Iniciar con Windows"):
+        assert expected in text or expected in " ".join(t.label for t in at.toggle), expected
+    assert "pytr" not in text
+
+
+def test_movements_edit_mode_renders(data_dir):
+    demo.build_demo()
+    at = _app()
+    at.session_state["use_demo"] = True
+    at.session_state["merchant_offers"] = [("Mercadona", "Supermercado")]
+    at.run()
+    at.switch_page("app_pages/movimientos.py").run()
+    at.segmented_control(key="tx_mode").set_value("Editar categorías").run()
+    assert not at.exception
+    assert any(b.label == "Aplicar siempre a Mercadona" for b in at.button)

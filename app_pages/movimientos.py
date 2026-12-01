@@ -1,12 +1,10 @@
 """Movimientos: buscador, lista agrupada por día y edición de categorías."""
 
-import re
-
 import streamlit as st
 
 from finanzas import db
 from finanzas.ui import components as ui
-from finanzas.ui import data, fmt
+from finanzas.ui import data, editing, fmt, status
 
 MAX_ROWS = 300
 
@@ -47,31 +45,47 @@ if mode == "Lista":
         ui.note(f"Se muestran los {MAX_ROWS} más recientes. Usa el buscador para encontrar el resto.")
 else:
     ui.note("Cambia la categoría en la tabla y pulsa Guardar.")
-    edit = view[["id", "date", "title", "subtitle", "amount", "category", "event_type"]].copy()
+    edit = view[["id", "date", "title", "subtitle", "amount", "category", "event_type", "merchant"]].copy()
     edited = st.data_editor(
         edit, hide_index=True, width="stretch", height=520,
-        disabled=["id", "date", "title", "subtitle", "amount", "event_type"],
+        disabled=["id", "date", "title", "subtitle", "amount", "event_type", "merchant"],
         column_config={
-            "id": None,
+            "id": None, "merchant": None,
             "date": st.column_config.DateColumn("Fecha", format="DD/MM/YYYY"),
             "title": "Comercio / concepto", "subtitle": "Detalle",
             "amount": st.column_config.NumberColumn("Importe", format="%.2f €"),
             "category": st.column_config.SelectboxColumn("Categoría", options=cat_names, required=True),
             "event_type": "Tipo TR",
         },
-        key="tx_editor",
+        key=f"tx_editor_{st.session_state.get('tx_editor_version', 0)}",
     )
     changed = edited[edited["category"] != edit["category"]]
-    with st.container(horizontal=True, vertical_alignment="center", key="tx_save"):
-        save = st.button(f"Guardar {len(changed)} cambios", disabled=changed.empty, type="primary")
-        remember = st.checkbox("Crear también una regla para ese comercio (se aplicará a futuros movimientos)")
-    if save:
+    if st.button(f"Guardar {len(changed)} cambios", disabled=changed.empty, type="primary", key="tx_save"):
         with db.connect(d.path) as conn:
             for _, r in changed.iterrows():
                 db.set_category(conn, r["id"], r["category"])
-                if remember and r["title"]:
-                    db.add_rule(conn, re.escape(r["title"]), r["category"])
-            if remember:
-                db.recategorize_all(conn)
-        st.toast("Cambios guardados.")
+        offers = {r["merchant"]: r["category"] for _, r in changed.iterrows() if r["merchant"]}
+        st.session_state["merchant_offers"] = list(offers.items())
+        st.session_state["tx_editor_version"] = st.session_state.get("tx_editor_version", 0) + 1
+        status.queue_toast(f"{len(changed)} cambios guardados.")
         st.rerun()
+
+offers = st.session_state.get("merchant_offers") or []
+if offers:
+    with st.container(key="surface_offers"):
+        st.html('<h2 class="tr-section">¿Siempre igual?</h2>')
+        ui.note("Crea una regla para que los movimientos de ese comercio, pasados y futuros, "
+                "vayan siempre a la misma categoría.")
+        for i, (merchant, category) in enumerate(offers):
+            with st.container(horizontal=True, vertical_alignment="center", key=f"offer_{i}"):
+                st.html(f'<div class="tr-row-title">{ui.esc(merchant)}</div>'
+                        f'<div class="tr-row-sub">{ui.esc(category)}</div>')
+                if st.button(f"Aplicar siempre a {merchant}", key=f"offer_apply_{i}"):
+                    with db.connect(d.path) as conn:
+                        n = editing.apply_merchant_rule(conn, merchant, category)
+                    st.session_state["merchant_offers"] = [o for o in offers if o[0] != merchant]
+                    status.queue_toast(f"Regla creada: {merchant} → {category} ({n} movimientos).")
+                    st.rerun()
+        if st.button("Ahora no", type="tertiary", key="offer_dismiss"):
+            st.session_state.pop("merchant_offers", None)
+            st.rerun()
