@@ -120,3 +120,22 @@ def test_empty_portfolio():
     api = FakeApi(responses={"compactPortfolioByType": {"categories": []}, "cash": []})
     p = asyncio.run(fetch.fetch_portfolio(api))
     assert p.positions == [] and p.cash is None
+
+
+def test_dated_fund_names_are_not_bonds():
+    responses = {
+        "compactPortfolioByType": {"categories": [{"positions": [
+            {"isin": "IE000ETF2028", "netSize": "10", "averageBuyIn": "5"},
+            {"isin": "XS0000BOND01", "netSize": "1000", "averageBuyIn": "0.99"},
+        ]}]},
+        "cash": [],
+        ("instrument", "IE000ETF2028"): {"shortName": "iBonds Dec 2028 EUR Corp", "exchangeIds": ["LSX"],
+                                         "typeId": "fund"},
+        ("instrument", "XS0000BOND01"): {"shortName": "Bono Mar. 2030", "exchangeIds": ["LSX"]},  # sin tipo
+        ("ticker", "IE000ETF2028.LSX"): {"last": {"price": "5.20"}},
+        ("ticker", "XS0000BOND01.LSX"): {"last": {"price": "99.0"}},
+    }
+    p = asyncio.run(fetch.fetch_portfolio(FakeApi(responses=responses), timeout=0.2))
+    by_isin = {x["isin"]: x for x in p.positions}
+    assert by_isin["IE000ETF2028"]["price"] == pytest.approx(5.20)
+    assert by_isin["XS0000BOND01"]["price"] == pytest.approx(0.99)

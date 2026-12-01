@@ -19,7 +19,11 @@ from ..importer import event_to_row
 TIMEOUT = 20.0      # segundos por respuesta del websocket
 MAX_PAGES = 1000    # tope de seguridad del paginado
 
-# pytr divide entre 100 el precio de los bonos (cotizan en % del nominal).
+# pytr divide entre 100 el precio de los bonos (cotizan en % del nominal). Si Trade
+# Republic no dice el tipo del instrumento, se reconoce el bono por el vencimiento
+# en el nombre ("Bund Feb. 2032"); con tipo conocido no, porque hay ETF y fondos
+# con fecha en el nombre ("iBonds Dec 2028").
+_UNKNOWN_TYPES = {None, "", "unknown"}
 _BOND_NAME = re.compile(
     r"(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|January|February|March|April|June|July|August|"
     r"September|October|November|December|Januar|Februar|März|Mai|Juni|Juli|Oktober|Dezember)\.?\s+20\d{2}",
@@ -168,6 +172,12 @@ def _cash_total(cash) -> tuple[float | None, str]:
     return (sum(amounts) if amounts else None), currency
 
 
+def _is_bond(type_id: str | None, name: str) -> bool:
+    if type_id in _UNKNOWN_TYPES:
+        return bool(_BOND_NAME.search(name or ""))
+    return type_id == "bond"
+
+
 async def fetch_portfolio(api, timeout: float = TIMEOUT) -> Portfolio:
     """Posiciones (con nombre y precio actual) y efectivo, como datos estructurados."""
     compact = await request(api, api.compact_portfolio(), timeout)
@@ -200,7 +210,7 @@ async def fetch_portfolio(api, timeout: float = TIMEOUT) -> Portfolio:
             await _unsubscribe(api, sub_id)
     for sub_id, pos in ticker_ids.items():
         price = _num(((tickers.get(sub_id) or {}).get("last") or {}).get("price"))
-        if price is not None and (pos["_type"] == "bond" or _BOND_NAME.search(pos["_name"])):
+        if price is not None and _is_bond(pos["_type"], pos["_name"]):
             price /= 100
         pos["_price"] = price
 
