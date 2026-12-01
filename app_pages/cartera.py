@@ -19,7 +19,7 @@ snaps = d.snapshots.assign(total=d.snapshots["cash"].fillna(0) + d.snapshots["in
 
 if p.empty:
     ui.hero("Valor de la cartera", fmt.eur(0),
-            sub="No hay datos de cartera. Se descargan con python -m finanzas.sync.")
+            sub="Aún no hay datos de la cartera. Se descargarán en la próxima sincronización.")
 else:
     p["coste"] = p["quantity"] * p["avg_cost"]
     p["ganancia"] = p["net_value"] - p["coste"]
