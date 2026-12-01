@@ -33,3 +33,14 @@ def test_migrate_legacy_data_copies_once_and_keeps_source(tmp_path):
 def test_migrate_legacy_data_without_legacy_does_nothing(tmp_path):
     assert config.migrate_legacy_data(tmp_path / "no-existe", tmp_path / "nuevo") == []
     assert not (tmp_path / "nuevo").exists()
+
+
+def test_packaged_categories_match_the_shared_source():
+    # scripts/sync_shared.sh mantiene la copia que se instala con el paquete.
+    packaged = config.PACKAGED_SHARED_DIR / "categories.json"
+    assert packaged.read_bytes() == (config.REPO_SHARED_DIR / "categories.json").read_bytes()
+
+
+def test_shared_dir_falls_back_to_the_packaged_copy(tmp_path):
+    assert config.shared_dir() == config.REPO_SHARED_DIR
+    assert config.shared_dir(tmp_path / "sin-repo") == config.PACKAGED_SHARED_DIR

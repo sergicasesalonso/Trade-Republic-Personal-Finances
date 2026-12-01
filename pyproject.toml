@@ -38,7 +38,7 @@ finanzas = "finanzas.cli:main"
 include = ["finanzas*"]
 
 [tool.setuptools.package-data]
-finanzas = ["ui/*.css"]
+finanzas = ["ui/*.css", "_shared/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

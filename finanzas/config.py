@@ -19,8 +19,20 @@ from platformdirs import user_data_dir
 APP_NAME = "Finanzas"
 
 ROOT = Path(__file__).resolve().parent.parent
-SHARED_DIR = ROOT / "shared"
 LEGACY_DATA_DIR = ROOT / "data"
+
+# ``shared/`` del repositorio es la fuente; el paquete lleva una copia
+# (``finanzas/_shared``, al día con scripts/sync_shared.sh) para cuando se
+# instala sin el repositorio.
+REPO_SHARED_DIR = ROOT / "shared"
+PACKAGED_SHARED_DIR = Path(__file__).resolve().parent / "_shared"
+
+
+def shared_dir(repo: Path = REPO_SHARED_DIR, packaged: Path = PACKAGED_SHARED_DIR) -> Path:
+    return repo if (repo / "categories.json").is_file() else packaged
+
+
+SHARED_DIR = shared_dir()
 
 
 def default_data_dir() -> Path:
