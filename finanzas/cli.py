@@ -39,17 +39,23 @@ def _when(iso: str | None) -> str:
 # --- login / logout --------------------------------------------------------
 
 def _ask_credentials():
+    """Pide el teléfono y el PIN. Solo se guardan cuando Trade Republic los acepta."""
     from .tr import credentials
 
     print("Inicia sesión con tu cuenta de Trade Republic. El teléfono y el PIN se guardan "
           "en el almacén seguro del sistema.")
     phone = input("Teléfono (con prefijo, p. ej. +34600123456): ").strip()
     pin = getpass("PIN (no se muestra): ").strip()
+    return credentials.Credentials(phone, pin)
+
+
+def _remember(creds) -> None:
+    from .tr import credentials
+
     try:
-        return credentials.save(phone, pin)
+        credentials.save(creds.phone, creds.pin)
     except credentials.CredentialsError as e:
         print(f"{e}. Se usarán solo para esta sesión.")
-        return credentials.Credentials(phone, pin)
 
 
 def cmd_login(args) -> int:
@@ -57,13 +63,18 @@ def cmd_login(args) -> int:
     from .tr.session import ConnectionProblem, CredentialsRejected, LoginCancelled, LoginError, LoginExpired
 
     creds = None if args.cambiar else credentials.load()
-    if creds is None:
+    new_creds = creds is None
+    if new_creds:
         creds = _ask_credentials()
+        if not creds.phone or not creds.pin:
+            print("Hacen falta el teléfono y el PIN.")
+            return EXIT_ERROR
     else:
         print(f"Usando el teléfono guardado {credentials.mask_phone(creds.phone)}.")
     session = _session(creds)
     try:
-        if session.resume():
+        # Con credenciales nuevas no se reutiliza la sesión guardada: podría ser de otra cuenta.
+        if not new_creds and session.resume():
             print("Ya tienes la sesión iniciada. Para sincronizar: finanzas sync")
             return EXIT_OK
         challenge = session.start_login()
@@ -96,6 +107,8 @@ def cmd_login(args) -> int:
     except ConnectionProblem as e:
         print(e)
         return EXIT_ERROR
+    if new_creds:
+        _remember(creds)
     for notice in session.notices:
         print(notice)
     print("Sesión iniciada. Para sincronizar: finanzas sync")

@@ -84,6 +84,24 @@ def test_login_asks_credentials_once_and_waits_for_the_app(data_dir, tmp_path, m
     assert "Ya tienes la sesión iniciada" in capsys.readouterr().out
 
 
+def test_login_change_starts_a_new_login_and_saves_only_on_success(data_dir, tmp_path, monkeypatch, capsys):
+    credentials.save("+34600000000", "1234")
+    answers = iter(["+34611111111"])
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(answers))
+    monkeypatch.setattr(cli, "getpass", lambda prompt="": "9999")
+    # La sesión guardada (de la cuenta anterior) seguiría valiendo: no se reutiliza.
+    api = FakeApi(valid_session=True, statuses=("PENDING", "REJECTED"))
+    _use_api(monkeypatch, tmp_path, api)
+    assert cli.main(["login", "--cambiar"]) == cli.EXIT_LOGIN_REQUIRED
+    assert "resume" not in api.calls and "initiate" in api.calls
+    assert credentials.load() == credentials.Credentials("+34600000000", "1234")  # rechazadas: no se guardan
+
+    answers = iter(["+34611111111"])
+    _use_api(monkeypatch, tmp_path, FakeApi(valid_session=True, statuses=("PENDING", "CONFIRMED")))
+    assert cli.main(["login", "--cambiar"]) == 0
+    assert credentials.load() == credentials.Credentials("+34611111111", "9999")
+
+
 def test_login_with_authenticator_code(data_dir, tmp_path, monkeypatch, capsys):
     credentials.save("+34600000000", "1234")
     api = FakeApi(needs_code=True)
