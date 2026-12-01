@@ -115,3 +115,49 @@ def test_movements_edit_mode_renders(data_dir):
     at.segmented_control(key="tx_mode").set_value("Editar categorías").run()
     assert not at.exception
     assert any(b.label == "Aplicar siempre a Mercadona" for b in at.button)
+
+
+class _StaticFlow:
+    """Un login detenido en un estado, para pintar la pantalla de conexión."""
+
+    def __init__(self, state):
+        self.state = state
+        self.codes = []
+
+    def snapshot(self):
+        return state_of(self.state)
+
+    def submit_code(self, code):
+        self.codes.append(code)
+
+    def cancel(self):
+        pass
+
+
+def state_of(state):
+    return jobs.FlowState(state, "Descargando movimientos… (página 2)", remaining=95.0)
+
+
+@pytest.mark.parametrize("state,expected", [
+    (jobs.WAITING, "Abre la app de Trade Republic en tu móvil y confirma el acceso."),
+    (jobs.NEED_CODE, "Código de verificación"),
+    (jobs.SYNCING, "Descargando movimientos… (página 2)"),
+])
+def test_login_flow_screens(data_dir, state, expected):
+    flow = _StaticFlow(state)
+    flow_id = jobs.register(flow)
+    try:
+        at = _app()
+        at.session_state["login_flow_id"] = flow_id
+        at.run()
+        assert not at.exception
+        text = _texts(at)
+        assert expected in text
+        if state == jobs.WAITING:
+            assert "1:35" in text
+        if state == jobs.NEED_CODE:
+            at.text_input(key="flow_code_input").input("123456")
+            next(b for b in at.button if b.label == "Confirmar").click().run()
+            assert flow.codes == ["123456"]
+    finally:
+        jobs.forget_flow(flow_id)
