@@ -433,6 +433,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, [role="radio"]:focus
     overflow-x: auto;
     scrollbar-width: none;
     margin: 0 calc(-1 * var(--tr-pad)) 16px;
+    width: calc(100% + 2 * var(--tr-pad));
     padding: 0 var(--tr-pad) 12px;
     border-bottom: 1px solid var(--tr-hairline);
   }
@@ -471,7 +472,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, [role="radio"]:focus
 .tr-status-busy { animation: tr-pulse 1.2s ease-in-out infinite; }
 @keyframes tr-pulse { 50% { opacity: 0.25; } }
 @media (prefers-reduced-motion: reduce) { .tr-status-busy { animation: none; } }
-.st-key-status_bar [data-testid="stBaseButton-tertiary"] { min-height: 32px; padding: 0 4px; }
+.st-key-status_bar [data-testid="stBaseButton-tertiary"] { min-height: 32px; padding: 0 0 0 4px; }
 .st-key-status_bar [data-testid="stBaseButton-tertiary"] p {
   font-size: 13px;
   font-weight: 600;
@@ -482,6 +483,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, [role="radio"]:focus
 @media (max-width: 640px) {
   .st-key-status_bar { margin-top: -4px; }
   .tr-status-sub { display: none; }
+  /* Si hay que confirmar el acceso, en móvil solo cabe esa acción */
+  .st-key-status_bar:has(.st-key-status_login) .st-key-status_sync { display: none; }
 }
 
 /* --- Bienvenida y conexión ---------------------------------------------------------- */
@@ -496,3 +499,19 @@ button:focus-visible, a:focus-visible, input:focus-visible, [role="radio"]:focus
 .st-key-surface_login, .st-key-surface_flow { gap: 12px; }
 .st-key-onb_alt [data-testid="stBaseButton-tertiary"] p { color: var(--tr-muted); font-weight: 500; }
 .st-key-onb_alt [data-testid="stBaseButton-tertiary"]:hover p { color: var(--tr-text); }
+.tr-onb-logo { box-shadow: 0 0 0 1px var(--tr-input); }
+@media (prefers-color-scheme: light) { .tr-onb-logo { box-shadow: none; } }
+
+/* La bienvenida no tiene navegación: sin la barra superior vacía */
+[data-testid="stApp"]:has(.st-key-onboarding) [data-testid="stHeader"] { display: none; }
+[data-testid="stApp"]:has(.st-key-onboarding) [data-testid="stMainBlockContainer"] { padding-top: 56px; }
+@media (max-width: 640px) {
+  [data-testid="stApp"]:has(.st-key-onboarding) [data-testid="stMainBlockContainer"] { padding-top: 24px; }
+}
+
+/* --- Interruptores (Ajustes) ---------------------------------------------------------
+   Con primaryColor = tinta, el interruptor encendido y su botón tenían el mismo color. */
+[data-testid="stCheckbox"] label:has(input[role="switch"])[data-selected="true"] > div:not([data-testid]) > div {
+  background: var(--tr-bg) !important;
+}
+[data-testid="stCheckbox"] [data-testid="stWidgetLabel"] p { font-size: 15px; color: var(--tr-text); }
