@@ -20,28 +20,53 @@ guardan en el almacén seguro del sistema y todo lo demás vive en la carpeta de
 datos del usuario (`%LOCALAPPDATA%\Finanzas` en Windows; se puede cambiar con
 `FINANZAS_DATA_DIR`).
 
-## Cómo lo uso
+## Instalación en Windows
 
-```bash
-pip install -e .
-
-# Solo la primera vez: pide teléfono (+34...) y PIN; luego confirmas en la app
-finanzas login
-
-# Descargar o actualizar mis movimientos y la cartera
-finanzas sync            # --full para volver a descargar todo el historial
-
-# Abrir el dashboard en http://localhost:8501
-streamlit run app.py
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-Puedo repetir la sincronización cuando quiera: solo descarga lo nuevo, no
-duplica movimientos y respeta las categorías que he cambiado a mano.
-`finanzas status` dice cuándo fue la última. Si solo quieres probarlo,
-`finanzas demo` crea datos de ejemplo (y en Ajustes puedes activarlos).
+El instalador pone [uv](https://docs.astral.sh/uv/) si no está, crea un entorno
+de Python en `%LOCALAPPDATA%\Finanzas\app-env` con Finanzas instalado desde
+esta carpeta (que tiene que quedarse donde está), añade «Finanzas» y «Finanzas
+(panel)» al menú Inicio, activa «Iniciar con Windows» y abre la app.
+
+La primera vez se abre la bienvenida: escribo el teléfono y el PIN, confirmo el
+acceso en la app de Trade Republic del móvil y se descarga todo el historial.
+Desde ahí no tengo que hacer nada:
+
+- Finanzas vive en la bandeja del sistema (junto al reloj) y sincroniza al
+  encender el PC, al volver de la suspensión y cada 3 horas (se cambia en Ajustes).
+- Si Trade Republic pide volver a confirmar el acceso, me llega un aviso de
+  Windows; al pulsarlo se envía la petición al móvil.
+- Opcionalmente, un aviso cada mañana con lo que puedo gastar hoy, y otro al
+  llegar al 80 % y al 100 % del presupuesto del mes.
+- El panel se abre en su propia ventana desde el icono o el menú Inicio, y se
+  actualiza solo cuando llegan datos nuevos.
+
+Para desinstalar: `.\uninstall.ps1` (añade `-RemoveEnv` para borrar el entorno
+y `-RemoveData` para borrar también los datos, tras confirmarlo).
+
+## Línea de comandos
+
+```bash
+pip install -e ".[desktop]"
+
+finanzas agent           # icono en la bandeja (--background: sin abrir la ventana)
+finanzas dashboard       # solo el panel, en una ventana
+finanzas login           # iniciar sesión desde la terminal
+finanzas sync            # sincronizar ahora (--full: todo el historial)
+finanzas status          # cuándo fue la última sincronización
+finanzas demo            # datos de ejemplo (también desde la bienvenida)
+```
+
+Sincronizar es seguro las veces que haga falta: solo descarga lo nuevo, no
+duplica movimientos y respeta las categorías que he cambiado a mano. Los
+registros están en `%LOCALAPPDATA%\Finanzas\logs`.
 
 ## Tests
 
 ```bash
+pip install -e ".[dev,desktop]"
 python -m pytest
 ```
