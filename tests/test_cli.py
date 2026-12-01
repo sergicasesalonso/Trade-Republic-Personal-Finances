@@ -90,7 +90,32 @@ def test_login_rejected(data_dir, tmp_path, monkeypatch, capsys):
     credentials.save("+34600000000", "1234")
     _use_api(monkeypatch, tmp_path, FakeApi(statuses=("PENDING", "REJECTED")))
     assert cli.main(["login"]) == cli.EXIT_LOGIN_REQUIRED
-    assert "--cambiar" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "rechazado" in out and "--cambiar" not in out
+
+
+def test_login_expired_does_not_blame_the_pin(data_dir, tmp_path, monkeypatch, capsys):
+    credentials.save("+34600000000", "1234")
+    _use_api(monkeypatch, tmp_path, FakeApi(statuses=("PENDING", "GONE")))
+    assert cli.main(["login"]) == cli.EXIT_LOGIN_REQUIRED
+    out = capsys.readouterr().out
+    assert "No has confirmado el acceso a tiempo; vuelve a intentarlo." in out and "--cambiar" not in out
+
+
+def test_login_wrong_pin_shows_the_hint(data_dir, tmp_path, monkeypatch, capsys):
+    import requests
+
+    class WrongPin(FakeApi):
+        def initiate_weblogin(self):
+            response = requests.Response()
+            response.status_code = 401
+            raise requests.HTTPError("401 Client Error", response=response)
+
+    credentials.save("+34600000000", "1234")
+    _use_api(monkeypatch, tmp_path, WrongPin())
+    assert cli.main(["login"]) == cli.EXIT_LOGIN_REQUIRED
+    out = capsys.readouterr().out
+    assert "no acepta el teléfono o el PIN" in out and "--cambiar" in out
 
 
 def test_sync_and_status(data_dir, tmp_path, monkeypatch, capsys):

@@ -45,6 +45,17 @@ class LoginCancelled(LoginError):
     pass
 
 
+class LoginExpired(LoginError):
+    """La petición de login ha caducado sin que se confirmara en el móvil."""
+
+
+class CredentialsRejected(LoginError):
+    """Trade Republic no acepta el teléfono o el PIN."""
+
+
+_EXPIRED_STATUSES = {"EXPIRED", "TIMEOUT", "TIMED_OUT", "PROCESS_GONE", "GONE"}
+
+
 class ConnectionProblem(RuntimeError):
     """No se ha podido hablar con Trade Republic (red, tiempo de espera...)."""
 
@@ -202,6 +213,11 @@ class TRSession:
             countdown = self.api.initiate_weblogin()
         except ValueError as e:
             raise LoginError(str(e)) from e
+        except requests.HTTPError as e:
+            code = e.response.status_code if e.response is not None else None
+            if code in (400, 401, 403):
+                raise CredentialsRejected("Trade Republic no acepta el teléfono o el PIN.") from e
+            raise ConnectionProblem(f"No se puede conectar con Trade Republic: {e}") from e
         except requests.RequestException as e:
             raise ConnectionProblem(f"No se puede conectar con Trade Republic: {e}") from e
         self._challenge = LoginChallenge(needs_code=bool(self.api.weblogin_needs_authenticator),
@@ -212,6 +228,8 @@ class TRSession:
         try:
             return self.api._get_weblogin_process()
         except ValueError as e:
+            if "expired" in str(e).lower():
+                raise LoginExpired(str(e)) from e
             raise LoginError(str(e)) from e
         except requests.RequestException as e:
             raise ConnectionProblem(f"No se puede conectar con Trade Republic: {e}") from e
@@ -239,6 +257,8 @@ class TRSession:
                 self.save()
                 self._challenge = None
                 return
+            if status in _EXPIRED_STATUSES:
+                raise LoginExpired(f"La petición de acceso ha caducado ({status}).")
             if status != "PENDING":
                 raise LoginError(f"Trade Republic ha rechazado el login ({status}).")
             remaining = deadline - time.time()

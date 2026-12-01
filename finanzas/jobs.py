@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from . import service
 from .service import ERROR, SyncResult
 from .tr import credentials
-from .tr.session import ConnectionProblem, LoginCancelled, LoginError
+from .tr.session import ConnectionProblem, CredentialsRejected, LoginCancelled, LoginError, LoginExpired
 
 # --- Sincronización --------------------------------------------------------
 
@@ -77,6 +77,7 @@ SYNC = SyncJob()
 STARTING, WAITING, NEED_CODE, CHECKING_CODE, SYNCING, DONE, FAILED, CANCELLED = (
     "starting", "waiting", "need_code", "checking_code", "syncing", "done", "failed", "cancelled")
 FINISHED = (DONE, FAILED, CANCELLED)
+EXPIRED_TEXT = "No has confirmado el acceso a tiempo; vuelve a intentarlo."
 
 
 @dataclass
@@ -207,11 +208,11 @@ class LoginFlow:
         try:
             if self.phone or self.pin:
                 if not (self.phone and self.pin):
-                    raise LoginError("Hacen falta el teléfono y el PIN.")
+                    raise ValueError("Hacen falta el teléfono y el PIN.")
             creds = self._credentials()
             session = self._session(creds)
             if not session.has_credentials:
-                raise LoginError("Introduce tu teléfono y tu PIN de Trade Republic.")
+                raise ValueError("Introduce tu teléfono y tu PIN de Trade Republic.")
             if creds is not None:
                 session.logout(forget_credentials=False)  # credenciales nuevas: sesión nueva
             resumed = creds is None and session.resume()
@@ -237,12 +238,14 @@ class LoginFlow:
             session = None  # run_sync ya ha cerrado la conexión
         except LoginCancelled:
             self._set(CANCELLED, "Cancelado.")
-        except TimeoutError:
-            self._set(FAILED, error="No se ha confirmado el acceso a tiempo. Vuelve a intentarlo.")
+        except (TimeoutError, LoginExpired):
+            self._set(FAILED, error=EXPIRED_TEXT)
         except credentials.CredentialsError as e:
             self._set(FAILED, error=str(e))
+        except CredentialsRejected:
+            self._set(FAILED, error="Trade Republic no acepta el teléfono o el PIN. Revísalos y vuelve a intentarlo.")
         except LoginError as e:
-            self._set(FAILED, error=_login_error_text(e))
+            self._set(FAILED, error=f"Trade Republic ha rechazado el acceso: {e}")
         except ConnectionProblem as e:
             self._set(FAILED, error=f"{e}. Comprueba la conexión a internet.")
         except ValueError as e:
@@ -255,13 +258,6 @@ class LoginFlow:
                     session.close()
                 except Exception:  # noqa: BLE001
                     pass
-
-
-def _login_error_text(e: Exception) -> str:
-    text = str(e)
-    if "rechazado" in text or "PIN" in text or "teléfono" in text:
-        return text
-    return f"Trade Republic no ha aceptado el acceso: {text}. Comprueba el teléfono y el PIN."
 
 
 _FLOWS: dict[str, LoginFlow] = {}

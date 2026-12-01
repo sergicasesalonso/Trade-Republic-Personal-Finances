@@ -5,8 +5,10 @@ from fake_tr import FakeApi, factory
 from finanzas.tr import credentials
 from finanzas.tr.session import (
     ConnectionProblem,
+    CredentialsRejected,
     LoginCancelled,
     LoginError,
+    LoginExpired,
     TRSession,
     _TimeoutSession,
     make_api,
@@ -65,8 +67,24 @@ def test_login_can_be_cancelled_and_reports_rejection(tmp_path):
 
     s = _session(tmp_path, FakeApi(statuses=("GONE",)))
     s.start_login()
-    with pytest.raises(LoginError, match="expired"):
+    with pytest.raises(LoginExpired, match="expired"):
         s.wait_for_confirmation()
+
+    s = _session(tmp_path, FakeApi(statuses=("PENDING", "EXPIRED")))
+    s.start_login()
+    with pytest.raises(LoginExpired):
+        s.wait_for_confirmation()
+
+
+def test_wrong_pin_is_a_credentials_error(tmp_path):
+    class WrongPin(FakeApi):
+        def initiate_weblogin(self):
+            response = requests.Response()
+            response.status_code = 401
+            raise requests.HTTPError("401", response=response)
+
+    with pytest.raises(CredentialsRejected):
+        _session(tmp_path, WrongPin()).start_login()
 
 
 def test_login_times_out(tmp_path):

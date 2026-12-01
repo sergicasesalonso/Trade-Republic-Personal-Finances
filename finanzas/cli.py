@@ -52,7 +52,7 @@ def _ask_credentials():
 
 def cmd_login(args) -> int:
     from .tr import credentials
-    from .tr.session import ConnectionProblem, LoginCancelled, LoginError
+    from .tr.session import ConnectionProblem, CredentialsRejected, LoginCancelled, LoginError, LoginExpired
 
     creds = None if args.cambiar else credentials.load()
     if creds is None:
@@ -81,12 +81,15 @@ def cmd_login(args) -> int:
     except (LoginCancelled, KeyboardInterrupt):
         print("Login cancelado.")
         return EXIT_ERROR
-    except TimeoutError:
-        print("No se ha confirmado a tiempo. Vuelve a ejecutar «finanzas login».")
+    except (TimeoutError, LoginExpired):
+        print("No has confirmado el acceso a tiempo; vuelve a intentarlo.")
+        return EXIT_LOGIN_REQUIRED
+    except CredentialsRejected as e:
+        print(e)
+        print("Si el teléfono o el PIN no son correctos: finanzas login --cambiar")
         return EXIT_LOGIN_REQUIRED
     except LoginError as e:
         print(f"Trade Republic ha rechazado el login: {e}")
-        print("Si el teléfono o el PIN no son correctos: finanzas login --cambiar")
         return EXIT_LOGIN_REQUIRED
     except ConnectionProblem as e:
         print(e)
