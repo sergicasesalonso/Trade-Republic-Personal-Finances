@@ -93,3 +93,28 @@ def test_window_is_reused_or_replaced():
 
 def test_free_port():
     assert 0 < server.free_port() < 65536
+
+
+def test_dashboard_command_opens_window_then_stops(tmp_path, monkeypatch):
+    from finanzas.agent import dashboard, instance
+
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(instance, "running", lambda data_dir=None: False)
+
+    class Srv:
+        url = "http://127.0.0.1:1"
+        proc = None
+        stopped = False
+
+        def ensure(self):
+            return True
+
+        def stop(self):
+            self.stopped = True
+
+    srv, opened, browsed = Srv(), [], []
+    assert dashboard.main(server=srv, open_window=lambda argv: opened.append(argv) or 0, browser=browsed.append) == 0
+    assert opened == [["http://127.0.0.1:1/"]] and browsed == [] and srv.stopped
+    srv = Srv()
+    dashboard.main(server=srv, open_window=lambda argv: 1, browser=browsed.append)
+    assert browsed == ["http://127.0.0.1:1/"] and srv.stopped
