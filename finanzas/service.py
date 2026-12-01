@@ -19,7 +19,7 @@ from pathlib import Path
 import requests
 
 from . import config, db
-from .importer import events_to_rows
+from .importer import events_to_rows, skipped_status_ids
 from .lock import SyncLock
 from .tr import fetch
 from .tr.session import ConnectionProblem, LoginChallenge, LoginError, TRSession
@@ -34,6 +34,7 @@ class SyncResult:
     new: int = 0
     updated: int = 0
     message: str = ""
+    removed: int = 0          # borrados porque Trade Republic los ha anulado
     started_at: str = ""
     finished_at: str = ""
     positions: int | None = None   # posiciones de la cartera guardadas (None: no se descargó)
@@ -72,11 +73,12 @@ def _archive_events(events: list[dict], path: Path) -> None:
     tmp.replace(path)
 
 
-async def _download(api, known_ids: set[str], full: bool, on_status) -> tuple[list[dict], fetch.Portfolio | None, str]:
+async def _download(api, known_ids: set[str], full: bool, on_status,
+                    since=None) -> tuple[list[dict], fetch.Portfolio | None, str]:
     try:
         _say(on_status, "Descargando movimientos…")
         events = await fetch.fetch_timeline(
-            api, known_ids, full=full,
+            api, known_ids, full=full, since=since,
             on_page=lambda page, n: _say(on_status, f"Descargando movimientos… (página {page}, {n} movimientos)"))
         _say(on_status, "Descargando cartera…")
         try:
@@ -168,22 +170,28 @@ def _sync(session: TRSession, full, on_status, on_login_required, interactive, d
 
     with db.connect(db_path) as conn:
         known = db.known_ids(conn)
+        since = fetch.recheck_since(db.newest_timestamp(conn))
         # La primera sincronización de este motor lo descarga todo, para completar los
         # movimientos que se importaron antes (p. ej. con la pista de categoría del icono).
         first = conn.execute("SELECT 1 FROM sync_log WHERE status = ? LIMIT 1", (OK,)).fetchone() is None
     full = full or first
-    events, portfolio, portfolio_error = asyncio.run(_download(session.api, known, full, on_status))
+    events, portfolio, portfolio_error = asyncio.run(_download(session.api, known, full, on_status, since))
     session.save()
     _archive_events(events, Path(events_file or config.EVENTS_FILE))
 
     _say(on_status, "Guardando…")
     result = SyncResult(OK, started_at=started)
     with db.connect(db_path) as conn:
+        # Los conocidos se actualizan (un pago pendiente que se liquida por otro importe)
+        # y los que Trade Republic ha anulado se borran.
         result.new, result.updated = db.upsert_transactions(conn, events_to_rows(events))
+        result.removed = db.delete_transactions(conn, skipped_status_ids(events))
         if portfolio is not None:
             db.save_portfolio(conn, portfolio.positions, portfolio.cash, _now())
             result.positions, result.cash = len(portfolio.positions), portfolio.cash
     parts = [f"{result.new} movimientos nuevos", f"{result.updated} actualizados"]
+    if result.removed:
+        parts.append(f"{result.removed} anulados")
     if portfolio is not None:
         parts.append(f"cartera: {result.positions} posiciones")
         if portfolio.missing_prices:

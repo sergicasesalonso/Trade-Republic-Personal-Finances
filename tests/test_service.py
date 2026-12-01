@@ -53,17 +53,57 @@ def test_sync_downloads_saves_and_logs(tmp_path, paths):
     assert api.closed == 1 and not SyncLock(paths["lock_path"]).is_locked()
 
 
+DAYS = {4: "2024-06-30", 3: "2024-06-29", 2: "2024-06-10", 1: "2024-06-01", 0: "2024-05-01"}
+
+
+def _timeline_calls(api):
+    return [c for c in api.calls if isinstance(c, tuple) and c[1]["type"] == "timelineTransactions"]
+
+
 def test_second_sync_is_incremental_and_keeps_one_snapshot_per_day(tmp_path, paths):
-    service.run_sync(session=_session(tmp_path, _api(valid_session=True)), **paths)
-    pages = _pages([_item(4), _item(3)], [_item(2), _item(1)], [_item(0)])
+    first = _pages([_item(3, day=DAYS[3]), _item(2, day=DAYS[2])], [_item(1, day=DAYS[1])])
+    service.run_sync(session=_session(tmp_path, _api(valid_session=True, timeline_pages=first)), **paths)
+    pages = _pages([_item(4, day=DAYS[4]), _item(3, day=DAYS[3])], [_item(2, day=DAYS[2]), _item(1, day=DAYS[1])],
+                   [_item(0, day=DAYS[0])])
     api = _api(valid_session=True, timeline_pages=pages)
     r = service.run_sync(session=_session(tmp_path, api), **paths)
 
     assert (r.status, r.new, r.updated) == ("ok", 1, 0)
-    timeline_calls = [c for c in api.calls if isinstance(c, tuple) and c[1]["type"] == "timelineTransactions"]
-    assert len(timeline_calls) == 2  # la segunda página ya es toda conocida: no pide la tercera
+    # La segunda página ya es toda conocida y llega a antes de los 14 días: no pide la tercera.
+    assert len(_timeline_calls(api)) == 2
     with db.connect(paths["db_path"]) as conn:
         assert len(db.snapshots_df(conn)) == 1
+
+
+def test_incremental_sync_updates_settled_amounts_and_removes_cancelled(tmp_path, paths):
+    first = _pages([_item(3, day=DAYS[3], amount=-10.0, status="PENDING"), _item(2, day=DAYS[2])],
+                   [_item(1, day=DAYS[1], amount=-7.0, status="PENDING")])
+    service.run_sync(session=_session(tmp_path, _api(valid_session=True, timeline_pages=first)), **paths)
+    with db.connect(paths["db_path"]) as conn:
+        db.set_category(conn, "e3", "Ocio")
+    # Días después: e3 se liquida por otro importe y e1 se anula.
+    later = _pages([_item(4, day=DAYS[4]), _item(3, day=DAYS[3], amount=-12.5)],
+                   [_item(2, day=DAYS[2]), _item(1, day=DAYS[1], amount=-7.0, status="CANCELED")],
+                   [_item(0, day=DAYS[0])])
+    api = _api(valid_session=True, timeline_pages=later)
+    r = service.run_sync(session=_session(tmp_path, api), **paths)
+
+    assert (r.status, r.new, r.updated, r.removed) == ("ok", 1, 1, 1)
+    assert "1 anulados" in r.message
+    with db.connect(paths["db_path"]) as conn:
+        rows = {x["id"]: dict(x) for x in conn.execute("SELECT * FROM transactions")}
+    assert set(rows) == {"e4", "e3", "e2"}
+    assert rows["e3"]["amount"] == -12.5 and rows["e3"]["category"] == "Ocio" and rows["e3"]["category_manual"]
+
+
+def test_full_sync_removes_cancelled(tmp_path, paths):
+    service.run_sync(session=_session(tmp_path, _api(valid_session=True)), **paths)
+    pages = _pages([_item(3), _item(2, status="FAILED")], [_item(1)])
+    r = service.run_sync(full=True, session=_session(tmp_path, _api(valid_session=True, timeline_pages=pages)),
+                         **paths)
+    assert r.removed == 1
+    with db.connect(paths["db_path"]) as conn:
+        assert db.known_ids(conn) == {"e3", "e1"}
 
 
 def test_first_successful_sync_reads_everything(tmp_path, paths):

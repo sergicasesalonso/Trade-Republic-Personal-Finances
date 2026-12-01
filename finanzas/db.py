@@ -281,6 +281,22 @@ def known_ids(conn) -> set[str]:
     return {r[0] for r in conn.execute("SELECT id FROM transactions")}
 
 
+def newest_timestamp(conn) -> str | None:
+    """Fecha del movimiento guardado más reciente."""
+    return conn.execute("SELECT MAX(timestamp) FROM transactions").fetchone()[0]
+
+
+def delete_transactions(conn, ids) -> int:
+    """Borra movimientos (p. ej. pagos que Trade Republic ha anulado). Devuelve cuántos."""
+    ids = list(ids)
+    removed = 0
+    for i in range(0, len(ids), 500):
+        chunk = ids[i:i + 500]
+        marks = ",".join("?" * len(chunk))
+        removed += conn.execute(f"DELETE FROM transactions WHERE id IN ({marks})", chunk).rowcount
+    return removed
+
+
 def recategorize_all(conn) -> int:
     """Vuelve a aplicar las reglas a todos los movimientos no editados a mano."""
     categorize_row = _categorizer(conn)

@@ -6,8 +6,8 @@ from fake_tr import FakeApi
 from finanzas.tr import fetch
 
 
-def _item(i, event_type="CARD_TRANSACTION", amount=-5.0, status="EXECUTED"):
-    return {"id": f"e{i}", "timestamp": "2024-06-01T12:00:00.000+0000", "title": f"Comercio {i}",
+def _item(i, event_type="CARD_TRANSACTION", amount=-5.0, status="EXECUTED", day="2024-06-01"):
+    return {"id": f"e{i}", "timestamp": f"{day}T12:00:00.000+0000", "title": f"Comercio {i}",
             "subtitle": None, "eventType": event_type, "status": status, "icon": "logos/merchant-fallback-other/v2",
             "amount": {"value": amount, "currency": "EUR", "fractionDigits": 2}}
 
@@ -50,6 +50,33 @@ def test_page_with_only_skipped_events_does_not_stop_paging():
     api = FakeApi(timeline_pages=pages)
     events = asyncio.run(fetch.fetch_timeline(api, {"e1"}))
     assert {e["id"] for e in events} == {"e9", "e8"}
+
+
+def test_incremental_paging_rereads_the_recent_window():
+    # Lo más reciente guardado es del 30 de junio: se vuelve a leer hasta el 16 de junio.
+    since = fetch.recheck_since("2024-06-30T14:00:00+02:00")
+    assert since == fetch.recheck_since("2024-06-16T14:00:00+02:00", days=0)
+    pages = _pages([_item(9, day="2024-06-30"), _item(8, day="2024-06-25")],
+                   [_item(7, day="2024-06-20"), _item(6, day="2024-06-17")],   # conocidos, dentro de la ventana
+                   [_item(5, day="2024-06-16"), _item(4, day="2024-06-10")],   # llega a antes del 16: se para
+                   [_item(3, day="2024-06-01")])
+    known = {f"e{i}" for i in range(3, 10)}
+    api = FakeApi(timeline_pages=pages)
+    events = asyncio.run(fetch.fetch_timeline(api, known, since=since))
+    assert _timeline_subs(api) == [None, "c1", "c2"]
+    assert {e["id"] for e in events} == {f"e{i}" for i in range(4, 10)}
+
+
+def test_recent_window_needs_the_old_stop_rule_too():
+    # Una página que ya llega a antes de la ventana pero trae algo nuevo no para.
+    since = fetch.recheck_since("2024-06-30T12:00:00+00:00")
+    pages = _pages([_item(9, day="2024-06-30"), _item(8, day="2024-06-01")],
+                   [_item(7, day="2024-05-20")],
+                   [_item(6, day="2024-05-10")])
+    api = FakeApi(timeline_pages=pages)
+    asyncio.run(fetch.fetch_timeline(api, {"e9", "e7", "e6"}, since=since))
+    assert _timeline_subs(api) == [None, "c1"]
+    assert fetch.recheck_since(None) is None and fetch.recheck_since("no es una fecha") is None
 
 
 def test_full_sync_reads_every_page():

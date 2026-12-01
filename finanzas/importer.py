@@ -46,6 +46,13 @@ def event_to_row(event: dict) -> dict | None:
     }
 
 
+def skipped_status_ids(events: list[dict]) -> set[str]:
+    """Ids de los eventos anulados o fallidos (``skipStatuses``). Si se habían guardado
+    cuando estaban pendientes, hay que borrarlos."""
+    return {str(e["id"]) for e in events
+            if e.get("id") is not None and (e.get("status") or "").upper() in SKIP_STATUSES}
+
+
 def events_to_rows(events: list[dict]) -> list[dict]:
     """Filas para ``db.upsert_transactions``, con la pista de categoría del icono."""
     rows = []

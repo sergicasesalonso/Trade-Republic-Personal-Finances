@@ -81,6 +81,8 @@ def result_text(result: service.SyncResult) -> str:
             parts.append(f"{result.new} movimiento{'s' if result.new != 1 else ''} nuevo{'s' if result.new != 1 else ''}")
         if result.updated:
             parts.append(f"{result.updated} actualizado{'s' if result.updated != 1 else ''}")
+        if result.removed:
+            parts.append(f"{result.removed} anulado{'s' if result.removed != 1 else ''}")
         return "Sincronizado · " + (", ".join(parts) if parts else "no hay movimientos nuevos")
     if result.status == service.LOGIN_REQUIRED:
         return "Trade Republic necesita que confirmes el acceso."

@@ -12,12 +12,16 @@ import asyncio
 import re
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from typing import Any
 
-from ..importer import event_to_row
+from ..importer import event_to_row, parse_timestamp
 
 TIMEOUT = 20.0      # segundos por respuesta del websocket
 MAX_PAGES = 1000    # tope de seguridad del paginado
+# Días antes del movimiento guardado más reciente que se vuelven a leer siempre: un
+# pago con tarjeta pendiente puede liquidarse por otro importe o anularse días después.
+RECHECK_DAYS = 14
 
 # pytr divide entre 100 el precio de los bonos (cotizan en % del nominal). Si Trade
 # Republic no dice el tipo del instrumento, se reconoce el bono por el vencimiento
@@ -96,13 +100,41 @@ def _page_is_old(items: list[dict], known_ids: set[str]) -> bool:
     return has_known and not has_new
 
 
+def recheck_since(newest_known: str | None, days: int = RECHECK_DAYS) -> datetime | None:
+    """Inicio de la ventana que se vuelve a leer: ``days`` antes del movimiento guardado más reciente."""
+    if not newest_known:
+        return None
+    try:
+        return datetime.fromisoformat(newest_known).astimezone() - timedelta(days=days)
+    except ValueError:
+        return None
+
+
+def _page_reaches(items: list[dict], since: datetime | None) -> bool:
+    """True si la página llega a movimientos anteriores a ``since`` (o no hay ventana)."""
+    if since is None:
+        return True
+    stamps = []
+    for it in items:
+        try:
+            stamps.append(parse_timestamp(it["timestamp"]))
+        except (KeyError, TypeError, ValueError):
+            continue
+    return not stamps or min(stamps) < since
+
+
 async def fetch_timeline(api, known_ids: set[str] | None = None, full: bool = False,
                          timeout: float = TIMEOUT, on_page: Callable[[int, int], None] | None = None,
-                         max_pages: int = MAX_PAGES) -> list[dict]:
+                         max_pages: int = MAX_PAGES, since: datetime | None = None) -> list[dict]:
     """Movimientos del timeline (``timelineTransactions``), del más nuevo al más antiguo.
 
-    Sin ``full`` se para en cuanto una página no trae nada nuevo respecto a
-    ``known_ids``. ``on_page(página, movimientos_hasta_ahora)`` informa del avance.
+    Sin ``full`` se para en la primera página que cumpla las dos condiciones:
+
+    - no trae nada nuevo que importar respecto a ``known_ids`` (y sí algo conocido), y
+    - llega a movimientos anteriores a ``since`` (ver ``recheck_since``): así se
+      vuelven a leer los conocidos de los últimos días.
+
+    ``on_page(página, movimientos_hasta_ahora)`` informa del avance.
     """
     known_ids = known_ids or set()
     events: dict[str, dict] = {}
@@ -117,7 +149,7 @@ async def fetch_timeline(api, known_ids: set[str] | None = None, full: bool = Fa
         after = (payload.get("cursors") or {}).get("after")
         if not items or after is None:
             break
-        if not full and _page_is_old(items, known_ids):
+        if not full and _page_is_old(items, known_ids) and _page_reaches(items, since):
             break
     return list(events.values())
 
