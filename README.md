@@ -90,8 +90,10 @@ finanzas demo            # generar datos de ejemplo
 finanzas import FICHERO  # importar un all_events.json de pytr sin conectarse
 ```
 
-Sincronizar es seguro las veces que haga falta: solo descarga lo nuevo, no
-duplica movimientos y respeta las categorías cambiadas a mano. Los registros
+Sincronizar es seguro las veces que haga falta: descarga lo nuevo y vuelve a
+revisar las dos últimas semanas (pagos con tarjeta que se liquidan por otro
+importe o se anulan), no duplica movimientos y respeta las categorías cambiadas
+a mano. Los registros
 están en `%LOCALAPPDATA%\Finanzas\logs`.
 
 ## Cómo está hecho

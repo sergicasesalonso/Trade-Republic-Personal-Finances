@@ -27,7 +27,8 @@ Primera versión completa de la app de escritorio.
 
 - Cliente de Trade Republic integrado (pytr como librería, login web v2): sin
   procesos externos ni lectura de la salida de la consola.
-- Sincronización incremental: solo descarga lo nuevo.
+- Sincronización incremental: descarga lo nuevo y revisa las dos últimas semanas
+  para corregir pagos que se liquidan por otro importe y quitar los anulados.
 - La cartera se lee directamente de la API (posiciones, precios y efectivo).
 - Clasificación mucho más precisa: Bizum (recibidos como reembolsos, enviados en
   su propia categoría), más comercios y la categoría de comercio de Trade
