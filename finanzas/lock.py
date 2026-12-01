@@ -2,7 +2,16 @@
 agente nunca sincronicen a la vez.
 
 Usa el bloqueo del sistema operativo (``msvcrt`` en Windows, ``flock`` en el
-resto), así que si el proceso muere el cerrojo se libera solo.
+resto), así que si el proceso muere el cerrojo se libera solo. Quien lo tiene
+apunta su pid en el fichero y lo vacía al soltarlo.
+
+``is_locked()`` nunca coge el cerrojo (si lo cogiera un instante, una
+sincronización que empezara justo entonces se encontraría «ocupado»):
+
+- En Windows el primer byte del fichero queda bloqueado mientras alguien tiene
+  el cerrojo, así que leerlo falla.
+- En el resto, ``flock`` no impide leer: se mira si el proceso del pid apuntado
+  sigue vivo.
 """
 
 import os
@@ -44,18 +53,31 @@ class SyncLock:
         if fh is None:
             return
         try:
+            try:
+                fh.seek(0)
+                fh.truncate()  # sin pid: nadie lo tiene
+                fh.flush()
+            except OSError:
+                pass
             _unlock(fh)
         finally:
             fh.close()
 
     def is_locked(self) -> bool:
-        """True si otro (proceso u objeto) tiene el cerrojo ahora mismo."""
+        """True si alguien (otro proceso u objeto) tiene el cerrojo ahora mismo. No lo coge."""
         if self._fh is not None:
             return True
-        if not self.acquire():
+        try:
+            with open(self.path, encoding="utf-8") as fh:
+                text = fh.read(64)
+        except FileNotFoundError:
+            return False
+        except OSError:  # Windows: el primer byte está bloqueado por quien tiene el cerrojo
             return True
-        self.release()
-        return False
+        if os.name == "nt":
+            return False  # se ha podido leer: nadie lo tiene
+        pid = _pid(text)
+        return pid is not None and _alive(pid)
 
     def __enter__(self):
         if not self.acquire():
@@ -64,6 +86,26 @@ class SyncLock:
 
     def __exit__(self, *exc):
         self.release()
+
+
+def _pid(text: str) -> int | None:
+    try:
+        return int(text.split()[0])
+    except (IndexError, ValueError):
+        return None
+
+
+def _alive(pid: int) -> bool:
+    """True si el proceso existe (solo fuera de Windows: allí ``os.kill`` lo terminaría)."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True  # existe, pero es de otro usuario
+    except OSError:
+        return False
+    return True
 
 
 if os.name == "nt":
