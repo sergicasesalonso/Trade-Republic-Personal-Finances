@@ -1,0 +1,85 @@
+"""Pruebas de humo del panel con ``streamlit.testing`` (sin red ni cuenta real)."""
+
+import pytest
+from streamlit.testing.v1 import AppTest
+
+from finanzas import config, demo, jobs
+from finanzas.tr import credentials
+
+PAGES = ["app_pages/inicio.py", "app_pages/gastos.py", "app_pages/objetivos.py",
+         "app_pages/movimientos.py", "app_pages/cartera.py", "app_pages/ajustes.py"]
+
+
+@pytest.fixture
+def data_dir(tmp_path, monkeypatch):
+    d = tmp_path / "datos"
+    monkeypatch.setattr(config, "DATA_DIR", d)
+    monkeypatch.setattr(config, "DB_PATH", d / "finanzas.db")
+    monkeypatch.setattr(config, "EVENTS_FILE", d / "raw" / "all_events.json")
+    monkeypatch.setattr(config, "COOKIES_FILE", d / "tr_cookies.txt")
+    monkeypatch.setattr(config, "LOCK_FILE", d / "sync.lock")
+    monkeypatch.setattr(config, "DEMO_DIR", d / "demo")
+    return d
+
+
+def _app() -> AppTest:
+    return AppTest.from_file("../app.py", default_timeout=30)
+
+
+def _texts(at: AppTest) -> str:
+    return " ".join(str(h.proto.body) for h in at.get("html")) + " ".join(b.label for b in at.button)
+
+
+def test_onboarding_when_there_is_no_account(data_dir):
+    at = _app().run()
+    assert not at.exception
+    text = _texts(at)
+    assert "Conecta tu cuenta" in text and "Administrador de credenciales" in text
+    assert "Ver con datos de ejemplo" in text
+    assert [t.label for t in at.text_input] == ["Teléfono", "PIN"]
+
+
+def test_onboarding_validates_the_form_without_connecting(data_dir, monkeypatch):
+    started = []
+    monkeypatch.setattr(jobs.LoginFlow, "start", lambda self: started.append(self) or self)
+    at = _app().run()
+    at.text_input(key="onb_phone").input("600 12 34 56")
+    at.text_input(key="onb_pin").input("12")
+    at.button[0].click().run()
+    assert "4 cifras" in _texts(at) and not started
+
+
+def test_onboarding_offers_saved_phone(data_dir):
+    credentials.save("+34600123456", "1234")
+    at = _app().run()
+    assert "+34*******56" in _texts(at)
+    assert not at.text_input
+
+
+def test_demo_button_opens_the_dashboard(data_dir):
+    at = _app().run()
+    next(b for b in at.button if b.label == "Ver con datos de ejemplo").click().run()
+    assert not at.exception
+    assert at.session_state["use_demo"] is True
+    assert "Estás viendo datos de ejemplo" in _texts(at)
+
+
+@pytest.mark.parametrize("page", PAGES)
+def test_every_page_renders_with_demo_data(data_dir, page):
+    demo.build_demo()
+    at = _app()
+    at.session_state["use_demo"] = True
+    at.run()
+    at.switch_page(page).run()
+    assert not at.exception, at.exception
+    assert "tr-title" in _texts(at)
+
+
+def test_dashboard_with_account_shows_status_bar(data_dir):
+    credentials.save("+34600123456", "1234")
+    data_dir.mkdir(parents=True, exist_ok=True)
+    config.COOKIES_FILE.write_text("# Netscape HTTP Cookie File\n", encoding="utf-8")
+    at = _app().run()
+    assert not at.exception
+    text = _texts(at)
+    assert "Aún no se ha sincronizado" in text and "Sincronizar ahora" in text
