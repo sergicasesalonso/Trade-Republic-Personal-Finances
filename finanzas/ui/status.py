@@ -97,7 +97,7 @@ def describe(info: dict, job: dict, now: datetime | None = None) -> dict:
         return {"text": message, "tone": None, "action": None, "busy": True}
     updated = f"Actualizado {ago(last_ok['finished_at'], now)}" if last_ok else "Aún no se ha sincronizado"
     if last and last["status"] == service.LOGIN_REQUIRED:
-        return {"text": "Trade Republic necesita que confirmes el acceso", "tone": "neg",
+        return {"text": "Hay que confirmar el acceso a Trade Republic", "tone": "neg",
                 "action": "login", "busy": False, "sub": updated}
     if last and last["status"] == service.ERROR:
         return {"text": "No se pudo sincronizar", "tone": "neg", "action": None, "busy": False,

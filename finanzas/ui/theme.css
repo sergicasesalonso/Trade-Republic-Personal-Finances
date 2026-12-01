@@ -433,7 +433,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, [role="radio"]:focus
     overflow-x: auto;
     scrollbar-width: none;
     margin: 0 calc(-1 * var(--tr-pad)) 16px;
-    width: calc(100% + 2 * var(--tr-pad));
+    width: calc(100% + 2 * var(--tr-pad)) !important;
+    max-width: none !important;
     padding: 0 var(--tr-pad) 12px;
     border-bottom: 1px solid var(--tr-hairline);
   }
@@ -449,7 +450,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, [role="radio"]:focus
 
 /* --- Barra de estado (todas las páginas) ------------------------------------------ */
 
-.st-key-status_bar { margin: -12px 0 12px; min-height: 32px; }
+.st-key-status_bar { margin: -12px 0 12px; min-height: 32px; flex-wrap: nowrap !important; }
 .st-key-status_bar [data-testid="stHtml"] { flex: 1 1 auto; min-width: 0; }
 .tr-status {
   display: flex;
