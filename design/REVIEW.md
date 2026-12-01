@@ -107,3 +107,42 @@ criterion in the brief (moving to FastAPI + React) was not reached.
 | Ajustes: add rule `starbucks`, then Eliminar → added, then removed | pass |
 | Keyboard focus ring visible (2px solid) | pass |
 | Streamlit exceptions / browser console errors | none |
+
+## Ronda 3
+
+Desktop app. Screenshots of the six pages and the welcome screen at 1440 and 390,
+dark and light, in two modes: demo data, and demo data presented as a connected
+account (fake keyring and session, sync history with an OK, a login request and an
+error) to see the status bar in each state. The screenshot script now grows the
+viewport to the height of `stMain`, so the PNGs show the whole page and not only
+the first screen. `scrollWidth` was checked on every capture: no horizontal scroll.
+
+**Round 1**
+- Ajustes: a switched-on toggle was a plain white pill, because the track and the
+  knob both take `primaryColor` (ink). **Fixed:** the knob uses the background
+  color when the toggle is on. Toggle labels were also 13px muted like field
+  labels; they are now 15px ink, because they are the setting itself.
+- Welcome screen: Streamlit's empty header (no navigation) left a 60px black band
+  with a hairline above the logo. **Fixed:** hidden on that screen, with its own
+  top padding. The black app icon disappeared on the black background. **Fixed:**
+  a 1px input-border ring in dark mode only.
+- Status bar: the "Sincronizar ahora" text ended 4px inside the content edge.
+  **Fixed:** no right padding, so it lines up with the month selector below it.
+
+**Round 2**
+- Mobile: when access had to be confirmed, the status bar wrapped and put
+  "Confirmar acceso" on a second line, 4px out of the left edge. **Fixed:** the bar
+  never wraps (the message gets an ellipsis), "Sincronizar ahora" is hidden in that
+  state, and the message is shorter ("Hay que confirmar el acceso a Trade Republic").
+- Mobile: the hairline under the page links stopped 32px before the right edge,
+  because Streamlit fixes the container width. **Fixed:** it now spans the full
+  width.
+- Sync history (Ajustes): the rows read well, with ✓/! avatars and "+N" only for
+  new transactions. The account row shows the masked phone and the session state
+  in green only when connected.
+
+**Not changed**
+- The welcome screen does not show the login progress (waiting for the phone,
+  authenticator code, first download) in these screenshots, because that needs a
+  live login. It is covered by `AppTest` with a stopped flow in each state.
+- The categories table keeps the Streamlit grid look (see "Remaining differences").
