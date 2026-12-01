@@ -203,7 +203,7 @@ class Agent:
         if not prefs.get(prefs.DAILY_NOTIFY):
             return
         now = datetime.fromtimestamp(self.clock())
-        hour = int(prefs.get(prefs.DAILY_NOTIFY_HOUR) or 9)
+        hour = _hour(prefs.get(prefs.DAILY_NOTIFY_HOUR))
         if not alerts.daily_due(now, hour, prefs.get(prefs.DAILY_NOTIFY_LAST)):
             return
         prefs.put(prefs.DAILY_NOTIFY_LAST, now.date().isoformat())
@@ -295,6 +295,16 @@ class Agent:
         self.server.stop()
         if self.icon is not None:
             self.icon.stop()
+
+
+def _hour(value, default: int = 9) -> int:
+    """Hora del aviso diario; las 0:00 son una hora válida."""
+    if value is None:
+        return default
+    try:
+        return int(value) % 24
+    except (TypeError, ValueError):
+        return default
 
 
 def _float(value) -> float | None:

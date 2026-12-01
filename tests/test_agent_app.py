@@ -243,3 +243,14 @@ def test_commands(env):
         if t.name == "finanzas-agent-sync":
             t.join(5)
     assert len(calls) == 1 and agent.notifier.shown[-1][1].startswith("Sincronizado")
+
+
+def test_daily_notification_at_midnight(env):
+    _month_data(100)
+    prefs.put(prefs.DAILY_NOTIFY_HOUR, 0)
+    agent, clock, _ = _agent([], start=datetime(2026, 11, 30, 0, 5))
+    agent.check_daily()
+    assert len(agent.notifier.shown) == 1
+    clock.t = datetime(2026, 12, 1, 9, 1).timestamp()  # a las 9 ya no toca
+    agent.check_daily()
+    assert len(agent.notifier.shown) == 1
