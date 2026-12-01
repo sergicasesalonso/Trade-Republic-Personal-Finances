@@ -31,10 +31,17 @@ def _use_api(monkeypatch, tmp_path, api):
     monkeypatch.setattr(service, "TRSession", make)
 
 
-def test_desktop_placeholders(capsys):
+def test_desktop_commands_dispatch(monkeypatch):
+    from finanzas.agent import app as agent_app
+    from finanzas.agent import dashboard
+
+    calls = []
+    monkeypatch.setattr(agent_app, "main", lambda argv=None: calls.append(("agent", argv)) or 0)
+    monkeypatch.setattr(dashboard, "main", lambda argv=None: calls.append(("dashboard", argv)) or 0)
     assert cli.main(["agent"]) == 0
+    assert cli.main(["agent", "--background"]) == 0
     assert cli.main(["dashboard"]) == 0
-    assert capsys.readouterr().out.count("disponible en la app de escritorio") == 2
+    assert calls == [("agent", []), ("agent", ["--background"]), ("dashboard", None)]
 
 
 def test_piped_output_is_utf8():

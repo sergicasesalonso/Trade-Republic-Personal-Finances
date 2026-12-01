@@ -6,6 +6,8 @@
     finanzas logout           cierra la sesión y olvida teléfono y PIN
     finanzas demo             genera datos de ejemplo
     finanzas import FICHERO   importa un all_events.json de pytr sin conectarse
+    finanzas agent            icono en la bandeja: sincroniza solo y abre el panel
+    finanzas dashboard        abre el panel en una ventana
 """
 
 import argparse
@@ -178,13 +180,18 @@ def cmd_import(args) -> int:
     return EXIT_OK
 
 
-# --- Pendientes: los implementa la app de escritorio -----------------------
+# --- App de escritorio -----------------------------------------------------
 
-def cmd_desktop_placeholder(args) -> int:
-    # PENDIENTE (app de escritorio): «agent» arrancará el agente de la bandeja del
-    # sistema y «dashboard» abrirá la ventana de la app.
-    print(f"«finanzas {args.command}» estará disponible en la app de escritorio.")
-    return EXIT_OK
+def cmd_agent(args) -> int:
+    from .agent.app import main as agent_main
+
+    return agent_main(["--background"] if args.background else [])
+
+
+def cmd_dashboard(args) -> int:
+    from .agent.dashboard import main as dashboard_main
+
+    return dashboard_main()
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -218,10 +225,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("fichero", help="ruta al all_events.json")
     p.set_defaults(func=cmd_import)
 
-    for name, text in (("agent", "agente en segundo plano (app de escritorio)"),
-                       ("dashboard", "abrir el panel (app de escritorio)")):
-        p = sub.add_parser(name, help=text)
-        p.set_defaults(func=cmd_desktop_placeholder)
+    p = sub.add_parser("agent", help="icono en la bandeja que sincroniza solo y abre el panel",
+                       description="Arranca Finanzas en la bandeja del sistema: sincroniza en segundo plano, "
+                                   "avisa si hay que confirmar el acceso y abre el panel en una ventana.")
+    p.add_argument("--background", action="store_true", help="no abrir la ventana al arrancar")
+    p.set_defaults(func=cmd_agent)
+
+    p = sub.add_parser("dashboard", help="abrir el panel en una ventana (sin la bandeja)")
+    p.set_defaults(func=cmd_dashboard)
     return parser
 
 
