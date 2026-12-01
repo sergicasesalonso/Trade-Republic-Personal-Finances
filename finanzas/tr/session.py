@@ -25,7 +25,7 @@ from pathlib import Path
 import requests
 from requests.structures import CaseInsensitiveDict
 
-from .. import config
+from .. import config, logs
 from . import credentials as creds_store
 from .credentials import Credentials
 
@@ -114,6 +114,7 @@ def make_api(phone: str, pin: str, cookies_file: Path, locale: str = "es"):
 
     api = TradeRepublicApi(phone_no=phone, pin=pin, locale=locale, save_cookies=True,
                            cookies_file=str(cookies_file), use_v2_login=True)
+    logs.quiet_pytr(api.log)  # pytr escribe en la consola con colores; mejor al fichero de log
     api.subscriptions = {}
     api._previous_responses = {}
     api._subscription_id_counter = 1

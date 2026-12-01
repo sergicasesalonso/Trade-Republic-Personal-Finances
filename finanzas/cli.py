@@ -14,7 +14,7 @@ from datetime import datetime
 from getpass import getpass
 from pathlib import Path
 
-from . import config, db
+from . import config, db, logs
 
 EXIT_OK, EXIT_ERROR, EXIT_LOGIN_REQUIRED, EXIT_BUSY = 0, 1, 2, 3
 
@@ -247,6 +247,8 @@ def configure_streams(streams=None) -> None:
 def main(argv: list[str] | None = None) -> int:
     configure_streams()
     args = build_parser().parse_args(argv)
+    if args.command not in ("agent", "dashboard"):  # esos configuran su propio fichero
+        logs.setup("cli.log")
     return args.func(args)
 
 
