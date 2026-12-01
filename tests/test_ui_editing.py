@@ -71,3 +71,18 @@ def test_merchant_rule_applies_to_past_and_future(conn):
     assert tx.loc["t5", "category"] == "Restaurantes y bares"
     editing.apply_merchant_rule(conn, "Bar Pepe", "Ocio y suscripciones")
     assert db.rules_df(conn)["pattern"].tolist().count(editing.merchant_pattern("Bar Pepe")) == 1
+
+
+def test_merchant_rule_wins_over_older_matching_rules(conn):
+    # La regla «starbucks» -> Café ya encaja con este comercio: la nueva tiene que mandar.
+    assert editing.apply_merchant_rule(conn, "Starbucks", "Restaurantes y bares") == 2
+    assert set(db.transactions_df(conn)["category"]) == {"Restaurantes y bares"}
+    db.upsert_transactions(conn, [_tx(3, "Starbucks")])
+    assert db.transactions_df(conn).set_index("id").loc["t3", "category"] == "Restaurantes y bares"
+    # Una regla añadida a mano después sigue detrás; otra vez «Aplicar siempre» la adelanta.
+    db.add_rule(conn, "star", "Ocio y suscripciones")
+    db.recategorize_all(conn)
+    assert set(db.transactions_df(conn)["category"]) == {"Restaurantes y bares"}
+    editing.apply_merchant_rule(conn, "Starbucks", "Café")
+    assert set(db.transactions_df(conn)["category"]) == {"Café"}
+    assert db.user_rules(conn)[0] == (editing.merchant_pattern("Starbucks"), "Café")

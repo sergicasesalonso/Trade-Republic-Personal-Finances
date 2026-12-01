@@ -90,7 +90,7 @@ def apply_merchant_rule(conn, merchant: str, category: str) -> int:
         raise ValueError("Este movimiento no tiene comercio.")
     pattern = merchant_pattern(merchant)
     conn.execute("DELETE FROM rules WHERE pattern = ?", (pattern,))
-    db.add_rule(conn, pattern, category)
+    db.add_rule(conn, pattern, category, first=True)  # la decisión más reciente manda
     conn.execute("UPDATE transactions SET category = ? WHERE merchant = ?", (category, merchant))
     db.recategorize_all(conn)
     return conn.execute("SELECT COUNT(*) FROM transactions WHERE merchant = ? AND category = ?",

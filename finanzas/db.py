@@ -130,12 +130,19 @@ def _m4_transaction_category_hint(conn) -> None:
         conn.execute("ALTER TABLE transactions ADD COLUMN category_hint TEXT")
 
 
+def _m5_rule_priority(conn) -> None:
+    """``priority``: las reglas con más prioridad se miran antes (a igualdad, la más antigua)."""
+    if "priority" not in _columns(conn, "rules"):
+        conn.execute("ALTER TABLE rules ADD COLUMN priority INTEGER NOT NULL DEFAULT 0")
+
+
 # MIGRATIONS[i] lleva la base de la versión i a la i + 1.
 MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [
     _m1_sync_log_and_settings,
     _m2_category_baseline,
     _m3_transaction_merchant,
     _m4_transaction_category_hint,
+    _m5_rule_priority,
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 
@@ -206,8 +213,12 @@ def set_setting(conn, key: str, value) -> None:
 
 # --- Movimientos -----------------------------------------------------------
 
+_RULES_ORDER = "ORDER BY priority DESC, id"  # gana la primera regla que encaja
+
+
 def user_rules(conn) -> list[tuple[str, str]]:
-    return [(r["pattern"], r["category"]) for r in conn.execute("SELECT pattern, category FROM rules ORDER BY id")]
+    return [(r["pattern"], r["category"])
+            for r in conn.execute(f"SELECT pattern, category FROM rules {_RULES_ORDER}")]
 
 
 def _categorizer(conn) -> Callable[..., str]:
@@ -383,11 +394,15 @@ def delete_category(conn, name: str, reassign_to: str) -> int:
 
 
 def rules_df(conn) -> pd.DataFrame:
-    return pd.read_sql_query("SELECT id, pattern, category FROM rules ORDER BY id", conn)
+    return pd.read_sql_query(f"SELECT id, pattern, category FROM rules {_RULES_ORDER}", conn)
 
 
-def add_rule(conn, pattern: str, category: str) -> None:
-    conn.execute("INSERT INTO rules(pattern, category) VALUES (?, ?)", (pattern, category))
+def add_rule(conn, pattern: str, category: str, first: bool = False) -> None:
+    """Añade una regla al final; con ``first``, por delante de todas las que ya hay."""
+    priority = 0
+    if first:
+        priority = conn.execute("SELECT COALESCE(MAX(priority), 0) + 1 FROM rules").fetchone()[0]
+    conn.execute("INSERT INTO rules(pattern, category, priority) VALUES (?, ?, ?)", (pattern, category, priority))
 
 
 def delete_rule(conn, rule_id: int) -> None:
