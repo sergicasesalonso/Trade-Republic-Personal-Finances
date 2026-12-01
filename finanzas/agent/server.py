@@ -47,6 +47,7 @@ class DashboardServer:
         self._popen = popen
         self.proc: subprocess.Popen | None = None
         self._log = None
+        self._start_lock = threading.Lock()  # el agente puede pedir el panel desde varios hilos a la vez
 
     @property
     def url(self) -> str:
@@ -56,10 +57,16 @@ class DashboardServer:
         return self.proc is not None and self.proc.poll() is None
 
     def start(self) -> str:
+        with self._start_lock:
+            return self._start()
+
+    def _start(self) -> str:
         if self.alive():
             return self.url
         self.port = self.port if self.port and self.proc is None else free_port()
         logs.log_dir().mkdir(parents=True, exist_ok=True)
+        if self._log is not None:  # el proceso anterior murió: se reabre el registro
+            self._log.close()
         self._log = open(logs.log_dir() / "dashboard.log", "ab")  # se cierra en stop()
         env = {**os.environ, "PYTHONIOENCODING": "utf-8", "STREAMLIT_BROWSER_GATHER_USAGE_STATS": "false"}
         log.info("Arrancando el panel en %s", self.url)
@@ -89,16 +96,17 @@ class DashboardServer:
         return False
 
     def stop(self) -> None:
-        proc, self.proc = self.proc, None
+        with self._start_lock:
+            proc, self.proc = self.proc, None
+            log_file, self._log = self._log, None
         if proc is not None and proc.poll() is None:
             proc.terminate()
             try:
                 proc.wait(5)
             except subprocess.TimeoutExpired:
                 proc.kill()
-        if self._log is not None:
-            self._log.close()
-            self._log = None
+        if log_file is not None:
+            log_file.close()
 
 
 def focus_window(title: str = WINDOW_TITLE) -> bool:

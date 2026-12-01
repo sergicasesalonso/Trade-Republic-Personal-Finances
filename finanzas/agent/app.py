@@ -278,9 +278,10 @@ class Agent:
             icon.visible = True
             self._refresh_status()
             threading.Thread(target=self.loop, daemon=True, name="finanzas-agent-loop").start()
-            threading.Thread(target=self.server.ensure, daemon=True, name="finanzas-server").start()
             if open_window:
-                self.open_window()
+                self.open_window()  # ya arranca el panel
+            else:
+                threading.Thread(target=self.server.ensure, daemon=True, name="finanzas-server").start()
 
         self.icon.run(setup=setup)
 

@@ -118,3 +118,27 @@ def test_dashboard_command_opens_window_then_stops(tmp_path, monkeypatch):
     srv = Srv()
     dashboard.main(server=srv, open_window=lambda argv: 1, browser=browsed.append)
     assert browsed == ["http://127.0.0.1:1/"] and srv.stopped
+
+
+def test_concurrent_starts_launch_a_single_server(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    started, gate = [], threading.Barrier(8)
+
+    def popen(cmd, **kw):
+        started.append(cmd)
+        threading.Event().wait(0.05)  # el arranque tarda: otro hilo podría colarse
+        return FakeProc()
+
+    s = server.DashboardServer(python="py", root=tmp_path, popen=popen)
+
+    def start():
+        gate.wait()
+        s.start()
+
+    threads = [threading.Thread(target=start) for _ in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(5)
+    assert len(started) == 1 and s.alive()
+    s.stop()
