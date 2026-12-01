@@ -40,8 +40,14 @@ if ($RemoveData -and -not $Force) {
 # 1. Cerrar Finanzas ----------------------------------------------------------------
 if (Test-Path $Py) {
     Write-Step 'Cerrando Finanzas'
-    & $Py -c "from finanzas.agent import instance; instance.send('quit')" 2>$null | Out-Null
-    Start-Sleep -Seconds 2
+    # Se espera (hasta 15 s) a que termine: Windows no deja borrar los ficheros que tiene abiertos.
+    $ErrorActionPreference = 'Continue'
+    & $Py -c "import sys; from finanzas.agent import instance; sys.exit(0 if instance.stop(timeout=15) else 3)" 2>$null | Out-Null
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = 'Stop'
+    if ($code -eq 3) {
+        Write-Warning 'Finanzas no se ha cerrado. Ciérralo desde el icono de la bandeja («Salir») si algo falla.'
+    }
 }
 
 # 2. Accesos directos e inicio con Windows ---------------------------------------------

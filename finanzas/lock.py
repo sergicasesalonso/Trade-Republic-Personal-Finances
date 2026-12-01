@@ -77,7 +77,7 @@ class SyncLock:
         if os.name == "nt":
             return False  # se ha podido leer: nadie lo tiene
         pid = _pid(text)
-        return pid is not None and _alive(pid)
+        return pid is not None and process_alive(pid)
 
     def __enter__(self):
         if not self.acquire():
@@ -95,10 +95,12 @@ def _pid(text: str) -> int | None:
         return None
 
 
-def _alive(pid: int) -> bool:
-    """True si el proceso existe (solo fuera de Windows: allí ``os.kill`` lo terminaría)."""
+def process_alive(pid: int) -> bool:
+    """True si el proceso sigue en marcha."""
+    if os.name == "nt":
+        return _alive_windows(pid)
     try:
-        os.kill(pid, 0)
+        os.kill(pid, 0)  # señal 0: solo comprueba (en Windows, os.kill terminaría el proceso)
     except ProcessLookupError:
         return False
     except PermissionError:
@@ -106,6 +108,25 @@ def _alive(pid: int) -> bool:
     except OSError:
         return False
     return True
+
+
+def _alive_windows(pid: int) -> bool:
+    import ctypes
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+    kernel32.WaitForSingleObject.argtypes = (wintypes.HANDLE, wintypes.DWORD)
+    kernel32.CloseHandle.argtypes = (wintypes.HANDLE,)
+    synchronize, wait_timeout, access_denied = 0x00100000, 0x102, 5
+    handle = kernel32.OpenProcess(synchronize, False, pid)
+    if not handle:
+        return ctypes.get_last_error() == access_denied  # existe, pero no se puede abrir
+    try:
+        return kernel32.WaitForSingleObject(handle, 0) == wait_timeout  # aún no ha terminado
+    finally:
+        kernel32.CloseHandle(handle)
 
 
 if os.name == "nt":

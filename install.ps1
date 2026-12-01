@@ -44,6 +44,23 @@ function New-Shortcut([string]$Path, [string]$Target, [string]$Arguments, [strin
     $link.Save()
 }
 
+# Cierra el agente si está en marcha y espera (hasta 15 s) a que termine: Windows no
+# deja sobrescribir los ficheros que tiene abiertos y el agente nuevo no arrancaría.
+function Stop-Finanzas([string]$PythonExe) {
+    if (-not (Test-Path $PythonExe)) { return }
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        & $PythonExe -c "import sys; from finanzas.agent import instance; sys.exit(0 if instance.stop(timeout=15) else 3)" 2>$null | Out-Null
+        $code = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previous
+    }
+    if ($code -eq 3) {
+        Write-Warning 'Finanzas no se ha cerrado. Ciérralo desde el icono de la bandeja («Salir») si algo falla.'
+    }
+}
+
 # 1. uv ----------------------------------------------------------------------
 if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
     Write-Step 'Instalando uv (gestor de entornos de Python)'
@@ -57,7 +74,10 @@ if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
 # 2. Entorno -------------------------------------------------------------------
 $Py = Join-Path $EnvDir 'Scripts\python.exe'
 $PyW = Join-Path $EnvDir 'Scripts\pythonw.exe'
-if (-not (Test-Path $Py)) {
+if (Test-Path $Py) {
+    # Si ya había un agente en marcha, se cierra antes de instalar la versión nueva.
+    Stop-Finanzas $Py
+} else {
     Write-Step "Creando el entorno en $EnvDir"
     uv venv --python $Python $EnvDir
     if ($LASTEXITCODE -ne 0) { throw 'No se ha podido crear el entorno de Python.' }
@@ -67,8 +87,8 @@ uv pip install --python $Py -e "$Repo[desktop]"
 if ($LASTEXITCODE -ne 0) { throw 'No se han podido instalar las dependencias.' }
 if (-not (Test-Path $PyW)) { $PyW = $Py }
 
-# Si ya había un agente en marcha, se cierra para que arranque la versión nueva.
-& $Py -c "from finanzas.agent import instance; instance.send('quit')" 2>$null | Out-Null
+# Por si se ha abierto mientras tanto: al final tiene que arrancar la versión nueva.
+Stop-Finanzas $Py
 
 # 3. Menú Inicio -----------------------------------------------------------------
 if (-not $NoShortcuts) {

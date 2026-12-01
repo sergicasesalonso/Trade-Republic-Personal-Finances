@@ -7,6 +7,10 @@ que abra la ventana.
 
 Órdenes: ``open``, ``login`` (abrir la pantalla de conexión), ``sync``,
 ``ping`` y ``quit``.
+
+``stop()`` cierra el agente y espera a que termine: lo usan install.ps1 y
+uninstall.ps1, porque Windows no deja sobrescribir ni borrar los ficheros que
+un proceso tiene abiertos.
 """
 
 import json
@@ -15,11 +19,12 @@ import os
 import secrets
 import socket
 import threading
+import time
 from collections.abc import Callable
 from pathlib import Path
 
 from .. import config
-from ..lock import SyncLock
+from ..lock import SyncLock, process_alive
 
 log = logging.getLogger("finanzas.agent")
 COMMANDS = ("open", "login", "sync", "ping", "quit")
@@ -112,3 +117,28 @@ def running(data_dir: Path | None = None) -> bool:
     """True si hay un agente en marcha (tiene el cerrojo)."""
     lock_path, _ = _files(data_dir)
     return SyncLock(lock_path).is_locked()
+
+
+def _pid(data_dir: Path | None) -> int | None:
+    _, info_path = _files(data_dir)
+    try:
+        return int(json.loads(info_path.read_text(encoding="utf-8"))["pid"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def stop(data_dir: Path | None = None, timeout: float = 15.0, poll: float = 0.2,
+         alive: Callable[[int], bool] = process_alive) -> bool:
+    """Pide al agente en marcha que se cierre y espera (como mucho ``timeout`` s) a
+    que suelte el cerrojo y su proceso termine. True si ya no queda ninguno."""
+    if not running(data_dir):
+        return True
+    pid = _pid(data_dir)
+    send("quit", data_dir)
+    deadline = time.monotonic() + timeout
+    while True:
+        if not running(data_dir) and (pid is None or not alive(pid)):
+            return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(poll)
